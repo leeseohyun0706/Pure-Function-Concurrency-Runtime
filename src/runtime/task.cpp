@@ -17,7 +17,6 @@ void Task::depends_on(Task &parent, EdgeNode& node) {
 
     node.child = this;
 
-    // Add pending.
     _pending.fetch_add(1, std::memory_order_relaxed);
 
     // Put node indicating child into the parent's successor.

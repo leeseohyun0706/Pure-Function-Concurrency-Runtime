@@ -3,9 +3,14 @@
 #define ENV_CFG_H
 #include <concepts>
 #include <string_view>
-#include <system_error>
+
 #include <charconv>
-#include <cstdlib>
+
+#include "source.h++"
+#include "environment_source.h++"
+#include "validator.h++"
+#include "field.h++"
+
 
 namespace envcfg {
     template<typename T>
@@ -47,18 +52,60 @@ namespace envcfg {
         }
     };
 
+    template<typename T, Source S = EnvironmentSource>
+    T get(const char* name, T fallback, const S& source = {}) {
+        auto raw = source.lookup(name);
 
-    template<typename T>
-    T get(const char* name, T fallback) {
-        const char* raw = std::getenv(name);
-
-        if (raw == nullptr) { return fallback; }
+        if (!raw) { return fallback; }
 
         try {
-            return Parser<T>::parse(raw);
+            return Parser<T>::parse(*raw);
         } catch (const std::invalid_argument& error) {
             throw std::invalid_argument(std::string{name} + ": " + error.what());
         }
+    }
+
+
+    template<typename T, typename V, Source S = EnvironmentSource>
+    T get_checked(const char* name, T fallback, V validator, const S& source = {}) {
+        auto value = get<T>(name, fallback, source);
+
+        if (!validator(value))
+            throw std::invalid_argument(std::string{name} + ": Validation failed");
+        return value;
+    }
+
+    template<typename T>
+    struct Binding;
+
+    template<typename C, typename T>
+    void load_field(C& config, const Field<C, T>& field) {
+        auto& value = config.*(field.member);
+
+        value = envcfg::get<T>(
+            field.key,
+            value
+            );
+    }
+
+
+    template<typename T>
+    void load_into(T& config) {
+        std::apply(
+            [&config](const auto&... fields) {
+                (load_field(config, fields), ...);
+            },
+            Binding<T>::fields
+        );
+    }
+
+    template<typename T>
+    T load() {
+        T config{};
+
+        load_into(config);
+
+        return config;
     }
 }
 

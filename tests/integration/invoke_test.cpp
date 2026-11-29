@@ -4,24 +4,20 @@
 
 #include "math_fixture.h++"
 #include "pure/runtime.h++"
+#include "workloads/dag_builder.h++"
 
 TEST_P(RuntimeMatrixFixture, TaskIndependency) {
     const auto n = GetParam().task_count;
 
     auto square = runtime->func_register(
-        [](uint64_t x) {
+        [](size_t x) {
             return x * x;
         }
     );
 
-    std::vector<OutputRef<uint64_t>> outputs;
-    outputs.reserve(n);
-
-    for (uint64_t i = 0; i < n; ++i) {
-        outputs.push_back(
-            runtime->invoke(square, i)
-        );
-    }
+    auto outputs = util::map_range(0, n, [&](size_t i) {
+        return runtime->invoke(square, i);
+    });
 
     for (uint64_t i = 0; i < n; ++i) {
         ASSERT_EQ(*outputs[i].wait_and_get(), i * i)
@@ -37,12 +33,9 @@ TEST_P(RuntimeMatrixFixture, IndependentTasksReturnCorrectValue) {
 
     auto square = runtime->func_register([](double x) { return x * x; });
 
-    std::vector<OutputRef<double>> outputs;
-    outputs.reserve(count);
-    for (int i = 0; i < count; ++i) {
-        auto r = runtime->invoke(square, static_cast<double>(i));
-        outputs.push_back(r);
-    }
+    auto outputs = util::map_range(0, count, [&](size_t i) {
+        return runtime->invoke(square, static_cast<double>(i));
+    });
 
     for (int i = 0; i < count; ++i) {
         SCOPED_TRACE(i);
@@ -98,54 +91,39 @@ TEST_F(RuntimeFixture, Granuly) {
     }
 }
 
-// TEST_F(RuntimeFixture, Simple) {
-//
-//     constexpr long long N = 10'000'000;
-//     std::random_device rd;
-//     std::mt19937_64 gen(rd());
-//     std::uniform_real_distribution<double> dist(-1.0, 1.0);
-//
-//     long long inside_circle = 0;
-//     for (long long i = 0; i < N; ++i) {
-//         double x = dist(gen);
-//         double y = dist(gen);
-//         if (x * x + y * y <= 1.0) {
-//             ++inside_circle;
-//         }
-//     }
-//
-//     double pi_estimate = 4.0 * static_cast<double>(inside_circle) / static_cast<double>(N);
-//     std::cout << "Estimated pi: " << pi_estimate << '\n';
-// }
+TEST_F(DoubleFixture, MonteCarloReduction) {
 
-TEST_F(DoubleFixture, MonteCarlo) {
+    constexpr long long N = 10'000;
+    constexpr uint64_t seed = 42;
 
-    constexpr long long N = 10'000'0;
-    std::random_device rd;
-    std::mt19937_64 gen(rd());
+    std::mt19937_64 gen(seed);
     std::uniform_real_distribution<double> dist(-1.0, 1.0);
 
-    std::atomic<unsigned long long> inside_circle{0};
+    std::vector<OutputRef<uint64_t>> outputs;
+    uint64_t expected = 0;
 
-    std::vector<OutputRef<bool>> outputs;
-    // Note that the logic of increasing inside_circle is not a pure function, yet it's just test.
-    auto calc = runtime.func_register([&inside_circle](double x, double y) { if (x * x + y * y <= 1.0) inside_circle.fetch_add(1, std::memory_order_relaxed); return true; });
+    auto calc = runtime.func_register(
+        [](double x, double y) -> uint64_t {
+            return x * x + y * y <= 1.0 ? 1 : 0;
+        }
+        );
+
+    auto sum = runtime.func_register(
+            [](uint64_t a, uint64_t b) { return a + b; }
+    );
+
 
     for (long long i = 0; i < N; ++i) {
         double x = dist(gen);
         double y = dist(gen);
         outputs.push_back(runtime.invoke(calc, x, y));
+        expected += (x * x + y * y <= 1.0);
     }
 
-    for (auto& r : outputs) {
-        DoNotOptimize(*r.wait_and_get());
-    }
+    const auto result = test::dag::reduce(runtime, sum, outputs);
 
-    double pi_estimate = 4.0 * static_cast<double>(inside_circle.load()) / static_cast<double>(N);
-    std::cout << "Estimated pi: " << pi_estimate << '\n';
+    EXPECT_EQ(*result.wait_and_get(), expected);
 }
-
-
 
 
 

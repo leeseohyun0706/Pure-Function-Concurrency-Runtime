@@ -12,32 +12,68 @@
 
 using SlotType = size_t;
 
+/**
+ * @brief Represents the execution state of a task.
+ *
+ * @note The readiness of task for scheduling is determined separately
+ *       by the pending dependency counter.
+ */
 enum class TaskState {
-    Running,
-    Completed,
-    Ready,
+    Running, ///< Task execution is in progress.
+    Completed, ///< Task execution completed successfully.
+    Ready, ///< Task has not been reached by a scheduler.
     // Queued,
     // Building,
     // Waiting,
-    Fail,
+    Failed, ///< Task execution either failed or skipped.
 };
 
+
+/**
+ * @brief Describes the outcome of a task execution.
+ *
+ * @details
+ * It's used by workers to handle execution outcomes,
+ * update runtime statistics, and report errors.
+ *
+ * @note The computed value from a task is stored separately in an OutputSlot.
+ *
+ * @see Task::execute()
+ * @see OutputSlot
+ */
 struct ExecResult {
+    /// Classification of a task execution outcome.
     enum class Status {
-        Ok,
-        Failed,
-        Skipped
+        Ok, ///< Execution completed successfully.
+        Failed, ///< An error occurred during execution.
+        Skipped ///< Execution skipped due to an input error.
     } status{Status::Ok};
+
+    /// Stored exception, if any.
     std::exception_ptr error;
 };
 
 /*
- * Base Abstraction Task.
  * I want this Task class not to use vtable, yet it's really hard idioms in C++ that I need to implement.
  * Otherwise, I can use a fixed type function so that every task has the same argument types and return type.
  */
+/**
+ * @brief Abstract execution node in the task dependency graph (DAG).
+ *
+ * Concrete task (final) implementations are responsible for invoking their functions
+ * and publishing execution outcomes.
+ *
+ * @invariant A task MUST not be scheduled before sealing.
+ * @invariant A task MUST not execute with unresolved dependencies (determined by _pending).
+ *
+ * @see PureFuncTask
+ * @see SchedulerPolicy
+ * @see SuccessorList
+ *
+ */
 class Task : public std::enable_shared_from_this<Task> {
 protected:
+    /// Immutable identifier assigned to the task.
     const TaskId _taskId;
 
     // Starts at 1 because of seal() guard.
@@ -72,7 +108,7 @@ public:
 
 };
 
-// Expected input types are convertible with target types or the same types indicating OutputRef.
+/// Expected input types are convertible with target types or the same types indicating OutputRef.
 template<typename A, typename P>
 concept InputFor = std::convertible_to<A, P> || std::same_as<std::remove_cvref_t<A>, OutputRef<P>>;
 
@@ -98,7 +134,7 @@ protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTE
     ExecResult finish_error(ExecResult::Status status, const std::exception_ptr &error) {
         ExecResult result{status, error};
         _outputs.fail(result.error);
-        _state.store(TaskState::Fail, std::memory_order_release);
+        _state.store(TaskState::Failed, std::memory_order_release);
         _inputs.reset();
         return result;
     }
@@ -114,7 +150,7 @@ protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTE
     }
 
     template<typename T>
-    void attach_dependency(
+    static void attach_dependency(
         const T&, size_t&
     ) {}
 
@@ -141,7 +177,7 @@ public:
     explicit PureFuncTask(
         const TaskId& taskId,
         PureFunc<F> function,
-        CallArgs... inputs
+        CallArgs&&... inputs
         )
     : Task(taskId),
     _function(std::move(function)),

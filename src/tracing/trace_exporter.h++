@@ -4,10 +4,8 @@
 #include "tracing/trace_event.h++"
 #include <span>
 
-class TraceExporter {
+class PerfettoTraceExporter {
 public:
-    // Only for perfetto web UI
-    // TODO : Separate perfetto export and common json export.
     void exportTrace(
         const std::span<const TraceEvent>& events,
         std::ostream& output);

@@ -10,5 +10,6 @@ TEST_F(RuntimeFixture, FailurePropagates) {
     auto c = runtime.invoke(inc, b);
 
     EXPECT_THROW(c.wait_and_get(), std::runtime_error);
+    EXPECT_THROW(c.wait_and_get(), std::runtime_error);
     EXPECT_THROW(a.wait_and_get(), std::runtime_error);
 }

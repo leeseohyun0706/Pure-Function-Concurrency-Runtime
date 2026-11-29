@@ -14,7 +14,7 @@ private:
     Source _source;
 
 public:
-    explicit Input(OutputRef<T> source) : _source(source.slot()) { }
+    explicit Input(const OutputRef<T>& source) : _source(source.slot()) { }
     explicit Input(SlotRef source) : _source(std::move(source)) {}
     explicit Input(const T& source) : _source(source) {}
 

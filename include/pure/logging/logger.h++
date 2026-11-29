@@ -39,8 +39,7 @@ private:
     std::string _prefix;
 
 public:
-
-    LoggingContext(const LoggingConfiguration& config) : _config(config) {
+    explicit LoggingContext(const LoggingConfiguration& config) : _config(config) {
         _sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
         for (auto& s : _sinks)
             s->set_pattern("[%H:%M:%S.%f] [%^%l%$] [%n] [tid %t] %v");
@@ -58,10 +57,10 @@ public:
         return l;
     }
 
-    void flush();
+    void flush() const;
 };
 
-inline void LoggingContext::flush() {
+inline void LoggingContext::flush() const {
     for (auto& s : _sinks) {
         s->flush();
     }

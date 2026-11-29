@@ -17,51 +17,21 @@ class PureFunc;
 template<typename R, typename... Args>
 class PureFunc<R(Args...)> {
 private:
-    struct Callable {
-        virtual ~Callable() = default;
-        virtual R invoke(Args... args) const = 0;
-        // virtual std::shared_ptr<const Callable> clone() const = 0;
-    };
-
-    template<typename F>
-    struct CallableModel : public Callable {
-        F func;
-        R invoke(Args... args) const override { return func(std::forward<Args>(args)...); }
-
-        explicit CallableModel(F&& func) : func(func) {}
-        explicit CallableModel(const F& func) : func(func) {} // For Lambda
-    };
     FuncId _id;
-    // IDK whether it occurs copy when function is moving.
-    std::shared_ptr<const Callable> _callable;
-
+    R (*_callable)(Args...);
 public:
 
-    template<typename F>
-    PureFunc(const FuncId& id, F func) : _id(id), _callable(std::make_unique<CallableModel<F>>(std::move(func))) {}
-
-    PureFunc(const PureFunc&) = default;
-    PureFunc(PureFunc&& other) = default;
-
-    PureFunc& operator=(const PureFunc&) = default;
-    PureFunc& operator=(PureFunc&& other) = default;
-
-    // To make compiler know that the class is callable.
-    R operator()(Args... args) const {
-        if (!_callable) {
-            throw std::bad_function_call();
-        }
-        return _callable->invoke(std::forward<Args>(args)...);
-    }
-
-    explicit operator bool() const noexcept {
-        return _callable != nullptr;
-    }
+    PureFunc(const FuncId& id, R(*fn)(Args...)) : _id(id), _callable(fn) {}
 
     auto invoke(Args... args) const {
-        return operator()(std::forward<Args>(args)...);
+        // return operator()(std::forward<Args>(args)...);
+        return _callable(std::forward<Args>(args)...);
     }
 };
+
+
+
+
 
 // Type Deduction Specialization
 // WHY THEY DON'T GENERALIZE FUNCTION TEMPLATE SIGNATURE???

@@ -17,25 +17,25 @@ private:
 public:
 
     void admit() {
-        _outstanding.fetch_add(1);
-        auto s = _state.load();
-        if (s == SchedulerState::Stopped) {
-            retire();
-            throw std::runtime_error("Scheduler is stopped");
-        }
+        _outstanding.fetch_add(1, std::memory_order_release);
+        // auto s = _state.load();
+        // if (s == SchedulerState::Stopped) {
+        //     retire();
+        //     throw std::runtime_error("Scheduler is stopped");
+        // }
     }
 
     void retire() {
-        if (_outstanding.fetch_sub(1) == 1)
+        if (_outstanding.fetch_sub(1, std::memory_order_release) == 1)
             _outstanding.notify_all();
     }
 
     void wait_until_drained() const {
-        auto n = _outstanding.load();
+        auto n = _outstanding.load(std::memory_order_acquire);
 
         while (n != 0) {
-            _outstanding.wait(n);
-            n = _outstanding.load();
+            _outstanding.wait(n, std::memory_order_acquire);
+            n = _outstanding.load(std::memory_order_acquire);
         }
     }
 

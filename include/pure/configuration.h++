@@ -24,16 +24,8 @@ struct WorkerConfiguration {
     IdleStrategy idle = IdleStrategy::Park;
     uint32_t spin_before_park = 0; // Only used for SpinThenPark
 
-    static WorkerConfiguration load_from_env() {
-        WorkerConfiguration config;
-
-        config.initial_deque_capacity = envcfg::get<uint32_t>("FFF_WORKER_INITIAL_DEQUE_CAPACITY", 32);
-        config.idle = envcfg::get<IdleStrategy>("FFF_WORKER_IDLE_STRATEGY", IdleStrategy::Park);
-        config.spin_before_park = envcfg::get<uint32_t>("FFF_SPIN_BEFORE_PARK", 0);
-
-        return config;
-    }
 };
+
 
 // Configuration for Scheduler
 struct SchedulerConfiguration {
@@ -42,24 +34,13 @@ struct SchedulerConfiguration {
         Drain, // Wait until all tasks completed.
         Cancel
     } shutdown_mode{ShutdownMode::Drain};
-    uint32_t worker_size = 4; // Thread size in current implementation
+    uint32_t worker_size = std::max(1u, std::thread::hardware_concurrency()); // Thread size in current implementation
     bool work_stealing = true;
     uint32_t global_queue_batch_size = 8;
 
-    WorkerConfiguration worker;
+    WorkerConfiguration worker{};
 
-    static SchedulerConfiguration load_from_env() {
-
-        SchedulerConfiguration config;
-        config.worker = WorkerConfiguration::load_from_env();
-        config.worker_size = envcfg::get<uint32_t>("FFF_WORKER_SIZE", std::max(1u, std::thread::hardware_concurrency()));
-        config.work_stealing = envcfg::get<bool>("FFF_WORK_STEALING_ENABLE", true);
-        config.global_queue_batch_size = envcfg::get<uint32_t>("FFF_GLOBAL_DEQUE_BATCH_SIZE", 8);
-        config.shutdown_mode = envcfg::get<ShutdownMode>("FFF_SCHEDULER_SHUTDOWN_MODE", ShutdownMode::Drain);
-        return config;
-    }
 };
-
 
 struct TaskConfiguration {
 
@@ -68,16 +49,42 @@ struct TaskConfiguration {
 struct TracingConfiguration {
     bool enable = true;
     uint32_t buffer_size = 4096 * 2;
-
-    static TracingConfiguration load_from_env() {
-        TracingConfiguration config;
-
-        config.enable = envcfg::get<bool>("FFF_TRACING_ENABLE", true);
-        config.buffer_size = envcfg::get<uint32_t>("FFF_TRACING_BUFFER_SIZE", 4096 * 2);
-        return config;
-    }
 };
 
+template<>
+struct envcfg::Binding<WorkerConfiguration> {
+    using T = WorkerConfiguration;
+
+    static constexpr auto fields = std::make_tuple(
+      Field(&T::initial_deque_capacity, "FFF_WORKER_INITIAL_DEQUE_CAPACITY"),
+      Field(&T::idle, "FFF_WORKER_IDLE_STRATEGY"),
+      Field(&T::spin_before_park, "FFF_SPIN_BEFORE_PARK")
+    );
+
+};
+
+template<>
+struct envcfg::Binding<SchedulerConfiguration> {
+    using T = SchedulerConfiguration;
+
+    static constexpr auto fields = std::make_tuple(
+      Field(&T::shutdown_mode, "FFF_SCHEDULER_SHUTDOWN_MODE"),
+      Field(&T::worker_size, "FFF_WORKER_SIZE"),
+      Field(&T::work_stealing, "FFF_WORK_STEALING_ENABLE"),
+      Field(&T::global_queue_batch_size, "FFF_GLOBAL_DEQUE_BATCH_SIZE")
+    );
+
+};
+
+template<>
+struct envcfg::Binding<TracingConfiguration> {
+    using T = TracingConfiguration;
+
+    static constexpr auto fields = std::make_tuple(
+      Field(&T::buffer_size, "FFF_TRACING_BUFFER_SIZE"),
+      Field(&T::enable, "FFF_TRACING_ENABLE")
+    );
+};
 
 struct LoggingConfiguration {
     // Copy from spdlog::level::level_enum structure
@@ -117,8 +124,9 @@ struct RuntimeConfiguration {
     static RuntimeConfiguration load_from_env() {
         RuntimeConfiguration config;
 
-        config.scheduler = SchedulerConfiguration::load_from_env();
-        config.tracing = TracingConfiguration::load_from_env();
+        config.scheduler = envcfg::load<SchedulerConfiguration>();
+        config.scheduler.worker = envcfg::load<WorkerConfiguration>();
+        config.tracing = envcfg::load<TracingConfiguration>();
         config.logging = LoggingConfiguration::load_from_env();
         return config;
     }

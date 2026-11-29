@@ -6,7 +6,7 @@
 #include "tracing/trace_exporter.h++"
 
 void Scheduler::exportTrace(std::ostream &out) {
-    TraceExporter exporter;
+    PerfettoTraceExporter exporter;
     std::vector<TraceEvent> events;
     for (auto& worker : _workers) {
         for (auto& event: worker->records())

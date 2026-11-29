@@ -75,4 +75,22 @@ public:
 
     void exportTrace(std::ostream& os);
 };
+
+
+namespace util {
+    template<typename Func>
+    auto map_range(size_t begin, size_t end, Func fn) {
+        using R = std::remove_cvref_t<std::invoke_result_t<const Func&, std::size_t>>;
+
+        std::vector<R> results;
+        results.reserve(end - begin);
+
+        for (auto i = begin; i < end; ++i) {
+            results.emplace_back(std::invoke(std::as_const(fn), i));
+        }
+        return results;
+    }
+}
+
+
 #endif //CONCAL_RUNTIME_H

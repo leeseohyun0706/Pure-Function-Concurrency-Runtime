@@ -4,19 +4,58 @@
 #include <atomic>
 
 class Task;
-// Can I utilize memoization?
+
+/**
+ * @brief Represents a directed dependency edge between two tasks.
+ *
+ * @details
+ * An edge is stored by the dependent task and linked into the predecessor's successor list.
+ *
+ * @par Ownership
+ * Neither pointer member variable owns the reference object.
+ *
+ * @par Lifetime
+ * The edge and its child task must remain valid while
+ * the edge is linked or being visited.
+ *
+ * @see SuccessorList
+ * @see Task::depends_on()
+ */
 struct EdgeNode {
-    Task* child = nullptr; // Vertex
-    EdgeNode* next = nullptr; // Link
+    Task* child = nullptr; ///< Dependent task
+    EdgeNode* next = nullptr; ///< Next edge in the successor list.
 };
 
-// Single Lock-Free Linked List to manage input dependency
+/**
+ * @brief Concurrent intrusive linked-list of task successors.
+ *
+ * @details
+ * Supports concurrent successor registration and a closure operation.
+ *
+ * Once closed, the list rejects further registrations,
+ * allowing callers to recognize dependencies whose predecessors have already completed.
+ *
+ * @par Ownership
+ * Does not allocate, own, or destroy EdgeNode objects.
+ *
+ * @invariant A closed list never be reopened.
+ * @invariant Each edge should be registered at most once.
+ *
+ * @see EdgeNode
+ * @see Task::complete()
+ */
 class SuccessorList {
 private:
-    static inline EdgeNode _closed{}; // Static reference of last edge (to avoid using nullptr).
+    /// Sentinel representing a permanently closed list.
+    static inline EdgeNode _closed{};
 
+    /// Atomic list head.
+    /// nullptr represents an empty open list.
+    /// closed() represents a permanently closed list.
+    /// Any other value points to the first registered edge.
     std::atomic<EdgeNode*> _head{nullptr};
 
+    /// Returns the address of a permanently closed list.
     static EdgeNode* closed() noexcept { return &_closed; }
 
 public:

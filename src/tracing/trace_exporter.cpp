@@ -34,7 +34,7 @@ json encode_event(const TraceEvent& event) {
     return result;
 }
 
-void TraceExporter::exportTrace(const std::span<const TraceEvent> &events, std::ostream &output) {
+void PerfettoTraceExporter::exportTrace(const std::span<const TraceEvent> &events, std::ostream &output) {
     json js = json::array();
 
     for (auto& event : events) {

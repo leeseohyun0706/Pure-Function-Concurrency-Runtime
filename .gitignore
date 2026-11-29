@@ -19,3 +19,6 @@ study_notes/the_curse_of_stl.md
 /output*.json
 
 main.cpp
+
+Doxyfile
+docs/

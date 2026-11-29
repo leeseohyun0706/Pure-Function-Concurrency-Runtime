@@ -15,17 +15,15 @@ TEST_P(DualParamFixture, MassiveDAG) {
 
     Dual x{0.0, 1.0};
 
-    std::vector<OutputRef<Dual>> outputs;
-    for (int i = 1; i <= N; ++i) {
-        auto r = runtime.invoke(fn, x, i);
-        outputs.push_back(r);
-    }
+    auto results = util::map_range(1, N + 1, [&](size_t i) {
+        return runtime.invoke(fn, x, i);
+    });
 
-    auto result = test::dag::reduce(runtime, math.add, outputs);
+    auto value = test::dag::reduce(runtime, math.add, results);
 
 
-    EXPECT_NEAR(result.wait_and_get()->value, 0.0, 1e-10); // Given inaccuracy of floating-point in double type, I use EXPECT_NEAR
-    EXPECT_NEAR(result.wait_and_get()->derivative, double(N), 1e-8);
+    EXPECT_NEAR(value.wait_and_get()->value, 0.0, 1e-10); // Given inaccuracy of floating-point in double type, I use EXPECT_NEAR
+    EXPECT_NEAR(value.wait_and_get()->derivative, double(N), 1e-8);
 
 }
 
@@ -38,12 +36,10 @@ Dual testFunc(Dual x) {
 
 
 TEST_P(DualParamFixture, DiffTests) {
-    std::vector<Dual> inputs;
-    std::vector<OutputRef<Dual>> outputs;
-    for (size_t i = 0; i < GetParam(); ++i) {
-        Dual x{i * 0.01};
-        inputs.push_back(x);
 
+    auto results = util::map_range(0, GetParam(), [&](size_t i) {
+
+        Dual x{i * 0.01};
         auto x_pow_2 = runtime.invoke(math.pow, x, 2);
         auto sin_x = runtime.invoke(math.sin, x);
 
@@ -53,12 +49,12 @@ TEST_P(DualParamFixture, DiffTests) {
         auto x_pow_2_add_sin_x = runtime.invoke(math.add, x_pow_2, sin_x);
         auto exp_x_add_x_pow_3 = runtime.invoke(math.add, exp_x, x_pow_3);
 
-        auto y = runtime.invoke(math.mul, x_pow_2_add_sin_x, exp_x_add_x_pow_3);
-        outputs.push_back(y);
-    }
+        return runtime.invoke(math.mul, x_pow_2_add_sin_x, exp_x_add_x_pow_3);
+    });
+
     for (size_t i = 0; i < GetParam(); ++i) {
-        Dual expected = testFunc(inputs[i]);
-        auto got = outputs[i].wait_and_get();
+        Dual expected = testFunc(Dual{i * 0.01});
+        auto got = results[i].wait_and_get();
         if constexpr (std::is_same_v<Dual, Dual>) {
             EXPECT_NEAR(got->value, expected.value, 1e-9);
             EXPECT_NEAR(got->derivative, expected.derivative, 1e-9);
