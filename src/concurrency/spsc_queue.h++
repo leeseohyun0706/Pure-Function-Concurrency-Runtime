@@ -27,7 +27,7 @@ public:
 
     // Push at index of tail.
     bool push(const T& data) {
-        const auto tail = _tail.load(std::memory_order_acquire);
+        const auto tail = _tail.load(std::memory_order_relaxed);
         const auto head = _head.load(std::memory_order_acquire);
 
         if (tail - head == _capacity) return false; // Full
@@ -39,14 +39,12 @@ public:
 
     // Pop at index of head
     bool pop(T& data) {
-        const auto tail = _tail.load(std::memory_order_acquire);
+        const auto tail = _tail.load(std::memory_order_relaxed);
         const auto head = _head.load(std::memory_order_acquire);
 
         if (head == tail) return false; // Empty
 
-        // T& element = *reinterpret_cast<T*>(&_buffer[head & _mask]);
         data = std::move(_buffer[head & (_capacity - 1)]); // Take it just easy
-        // element.~T();
 
         _head.store(head + 1, std::memory_order_release);
         return true;

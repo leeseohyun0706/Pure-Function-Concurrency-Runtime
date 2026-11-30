@@ -2,8 +2,6 @@
 #ifndef CONCAL_DEQUE_H
 #define CONCAL_DEQUE_H
 #include <atomic>
-#include <mutex>
-#include <queue>
 
 /*
  *
@@ -98,7 +96,9 @@ private:
     alignas(64) std::atomic<std::int64_t> _top{0};
     alignas(64) std::atomic<std::int64_t> _bottom{0};
 
-    std::atomic<Ring*> _ring;
+    alignas(64) std::atomic<Ring*> _ring;
+
+
 public:
     explicit ChaseLevDeque(std::size_t capacity = 32) : _ring(new Ring(capacity)) {
     }
@@ -109,12 +109,13 @@ public:
         auto p = _ring.load(std::memory_order_relaxed);
         if (p) delete p;
     }
-    bool push(T* task) {
-        if (!task) return false;
 
-        auto b = _bottom.load(std::memory_order_acquire);
+    void push(T* task) {
+        // if (!task) return;
+
+        auto b = _bottom.load(std::memory_order_relaxed);
         auto t = _top.load(std::memory_order_acquire);
-        auto* ring = _ring.load(std::memory_order_acquire);
+        auto* ring = _ring.load(std::memory_order_relaxed);
 
         if (b >= std::numeric_limits<std::int64_t>::max() - 1) throw std::overflow_error("Index limit exceeded");
 
@@ -130,20 +131,22 @@ public:
 
             ring = next;
         }
+
         ring->write(b, task);
 
-        std::atomic_thread_fence(std::memory_order_release);
+        // std::atomic_thread_fence(std::memory_order_release);
 
         _bottom.store(b+1, std::memory_order_release);
-        return true;
     }
+
 
     bool empty() const noexcept {
         return (_bottom.load(std::memory_order::relaxed) - 1) < _top.load(std::memory_order_relaxed);
     }
+
     T* pop() {
-        const auto b = _bottom.load(std::memory_order_acquire) - 1;
-        auto* ring = _ring.load(std::memory_order_acquire);
+        const auto b = _bottom.load(std::memory_order_relaxed) - 1;
+        auto* ring = _ring.load(std::memory_order_relaxed);
         _bottom.store(b, std::memory_order_relaxed);
 
         std::atomic_thread_fence(std::memory_order_seq_cst);
@@ -176,7 +179,7 @@ public:
         if (t >= b)
             return nullptr;
 
-        auto* ring = _ring.load(std::memory_order_consume);
+        auto* ring = _ring.load(std::memory_order_acquire);
 
         T* task = ring->read(t);
 

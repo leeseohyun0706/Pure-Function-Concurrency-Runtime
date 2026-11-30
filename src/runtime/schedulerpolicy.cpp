@@ -15,19 +15,26 @@ SchedulerPolicy::SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& workers, 
 
 // Takes batch size amounts of tasks from globalQueue and push them to local deque.
 size_t SchedulerPolicy::transfer_batch(ChaseLevDeque<Task> &_deque) {
+    if (_config.bulk_transfer) {
+        std::array<Task*, 64> buffer;
+
+        const size_t batch_size = _config.global_queue_batch_size;
+
+        auto output = std::span{buffer}.first(std::min(batch_size, buffer.size()));
+
+        const auto count =  _injectionQueue.pop_bulk(output);
+
+        for (size_t i = 0; i < count; ++i) {
+            _deque.push(output[i]);
+        }
+        return count;
+    }
+
     size_t r = 0;
     for (size_t i = 1; i < _config.global_queue_batch_size; i++) {
         auto* task = _injectionQueue.try_pop();
         if (!task) break;
-
-        if (!_deque.push(task)) {
-            // Going back to global queue.
-            if (!_injectionQueue.try_push(task)) {
-                _spdlogger.error("global injection queue is full; task {} was not enqueued again.", task->taskId());
-                throw std::runtime_error("global injection queue is full");
-            }
-            break;
-        }
+        _deque.push(task);
         ++r;
     }
     return r;

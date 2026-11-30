@@ -1,4 +1,5 @@
 
+#include <barrier>
 #include <gtest/gtest.h>
 #include <thread>
 #include "concurrency/chase_lev_deque.h++"

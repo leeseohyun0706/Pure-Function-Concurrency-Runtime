@@ -8,6 +8,7 @@
 #include "concurrency/mpmc_queue.h++"
 #include <pure/configuration.h++>
 #include <spdlog/spdlog.h>
+#include <span>
 
 class Worker;
 class WorkerSignal;
@@ -29,6 +30,8 @@ public:
         Task* task = nullptr;
         return _queue.dequeue(task) ? task : nullptr;
     }
+
+    size_t pop_bulk(std::span<Task*> output) { return _queue.dequeue_bulk(output); }
 };
 
 class SchedulerPolicy {

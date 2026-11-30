@@ -1,110 +1,146 @@
 
 #ifndef CONCAL_MPMC_QUEUE_H
 #define CONCAL_MPMC_QUEUE_H
+#include <memory>
 #include <atomic>
 #include <cassert>
-
+#include <span>
+#include <utility>
 
 // TODO : UNDERSTANDING HOW IT DOES WORK (I just took that codes...)
 template<typename T>
 class MPMCQueue
+// Implementation of Dmitry Vyukov's Bounded MPMC Queue
 {
 public:
 	explicit MPMCQueue(size_t buffer_size)
-		: _buffer(new Cell[buffer_size])
-		, _buffer_mask(buffer_size - 1)
+		: _capacity(buffer_size), _buffer_mask(_capacity - 1)
+		, _buffer(std::make_unique<Cell[]>(_capacity))
 	{
-		assert((buffer_size >= 2) && ((buffer_size & (buffer_size - 1)) == 0));
+		assert((_capacity >= 2) && ((_capacity & (_capacity - 1)) == 0));
 
-		for (size_t i = 0; i != buffer_size; i += 1)
-			_buffer[i].sequence_.store(i, std::memory_order_relaxed);
+		for (size_t i = 0; i != _capacity; i += 1)
+			_buffer[i]._sequence.store(i, std::memory_order_relaxed);
 
-		_tail.store(0, std::memory_order_relaxed);
-		_head.store(0, std::memory_order_relaxed);
 	}
 
-	~MPMCQueue()
-	{
-		delete[] _buffer;
-	}
+	~MPMCQueue() = default;
 
 	bool enqueue(T const& data)
 	{
-		Cell* cell;
 		size_t pos = _tail.load(std::memory_order_relaxed);
 
 		for (;;)
 		{
-			cell = &_buffer[pos & _buffer_mask];
-			size_t seq = cell->sequence_.load(std::memory_order_acquire);
-			intptr_t dif = static_cast<intptr_t>(seq) - static_cast<intptr_t>(pos);
+			auto& cell = _buffer[pos & _buffer_mask];
+			const auto seq = cell._sequence.load(std::memory_order_acquire);
+			const auto diff = static_cast<intptr_t>(seq) - static_cast<intptr_t>(pos);
 
-			if (dif == 0)
-			{
-				if (_tail.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed))
-					break;
-			}
-			else if (dif < 0)
-				return false;
-			else
+			if (diff < 0) return false;
+
+			if (diff > 0) {
 				pos = _tail.load(std::memory_order_relaxed);
+				continue;
+			}
+
+			if (_tail.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+				cell._data = data;
+				cell._sequence.store(pos + 1, std::memory_order_release);
+				return true;
+			}
 		}
 
-		cell->data_ = data;
-		cell->sequence_.store(pos + 1, std::memory_order_release);
-
-		return true;
 	}
 
 	bool dequeue(T& data)
 	{
-		Cell* cell;
 		size_t pos = _head.load(std::memory_order_relaxed);
 
 		for (;;)
 		{
-			cell = &_buffer[pos & _buffer_mask];
-			size_t seq =
-				cell->sequence_.load(std::memory_order_acquire);
-			intptr_t dif = static_cast<intptr_t>(seq) - static_cast<intptr_t>(pos + 1);
+			auto& cell = _buffer[pos & _buffer_mask];
+			const auto seq = cell._sequence.load(std::memory_order_acquire);
+			const auto diff = static_cast<intptr_t>(seq) - static_cast<intptr_t>(pos + 1);
 
-			if (dif == 0)
-			{
-				if (_head.compare_exchange_weak
-				(pos, pos + 1, std::memory_order_relaxed))
-					break;
-			}
-			else if (dif < 0)
-				return false;
-			else
+			if (diff < 0) return false;
+
+			if (diff > 0) {
 				pos = _head.load(std::memory_order_relaxed);
+				continue;
+			}
+
+			if (_head.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+				data = cell._data;
+				cell._sequence.store(pos + _capacity, std::memory_order_release);
+				return true;
+			}
 		}
-
-		data = cell->data_;
-		cell->sequence_.store(pos + _buffer_mask + 1, std::memory_order_release);
-
-		return true;
 	}
 
+	size_t dequeue_bulk(std::span<T> output) {
+
+		if (output.empty()) return 0;
+
+		const auto limit = std::min(output.size(), _capacity);
+
+		auto pos = _head.load(std::memory_order_relaxed);
+
+		for (;;) {
+			auto& first = _buffer[pos & _buffer_mask];
+
+			const auto seq = first._sequence.load(std::memory_order_acquire);
+
+			const auto diff = static_cast<intptr_t>(seq) - static_cast<intptr_t>(pos + 1);
+
+			if (diff < 0) return 0;
+			if (diff > 0) {
+				pos = _head.load(std::memory_order_relaxed);
+				continue;
+			}
+
+
+			size_t count = 1;
+			for (; count < limit; ++count) {
+				const auto index = pos + count;
+
+				auto& cell = _buffer[index & _buffer_mask];
+
+				if (cell._sequence.load(std::memory_order_acquire) != index + 1) break;
+			}
+
+			if (!_head.compare_exchange_weak(pos, pos+count, std::memory_order_relaxed, std::memory_order_relaxed)) continue;
+
+
+			for (size_t i = 0; i < count; ++i) {
+				const auto index = pos + i;
+
+				auto& cell = _buffer[index & _buffer_mask];
+
+				output[i] = std::as_const(cell._data);
+
+				cell._sequence.store(index + _capacity, std::memory_order_release);
+			}
+
+			return count;
+		}
+
+	}
 private:
-	struct Cell
+	struct alignas(64) Cell
 	{
-		std::atomic<size_t>	sequence_;
-		T data_;
+		std::atomic<size_t>	_sequence;
+		T _data;
 	};
 
-	static constexpr size_t cacheline_size = 64;
-	typedef char cacheline_pad_t[cacheline_size];
-	cacheline_pad_t _pad0;
-	Cell* _buffer;
+	const size_t _capacity;
 	const size_t _buffer_mask;
-	cacheline_pad_t _pad1;
-	std::atomic<size_t> _tail;
-	cacheline_pad_t _pad2;
-	std::atomic<size_t>	_head;
-	cacheline_pad_t _pad3;
 
-	MPMCQueue(MPMCQueue const&);
-	void operator = (MPMCQueue const&);
+	std::unique_ptr<Cell[]> _buffer;
+
+	alignas(64) std::atomic<size_t>	_head{0};
+	alignas(64) std::atomic<size_t> _tail{0};
+
+	MPMCQueue(MPMCQueue const&) = delete;
+	void operator = (MPMCQueue const&) = delete;
 };
 #endif //CONCAL_MPMC_QUEUE_H

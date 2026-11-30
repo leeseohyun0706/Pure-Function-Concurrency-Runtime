@@ -36,6 +36,7 @@ struct SchedulerConfiguration {
     } shutdown_mode{ShutdownMode::Drain};
     uint32_t worker_size = std::max(1u, std::thread::hardware_concurrency()); // Thread size in current implementation
     bool work_stealing = true;
+    bool bulk_transfer = true;
     uint32_t global_queue_batch_size = 8;
 
     WorkerConfiguration worker{};
@@ -71,6 +72,7 @@ struct envcfg::Binding<SchedulerConfiguration> {
       Field(&T::shutdown_mode, "FFF_SCHEDULER_SHUTDOWN_MODE"),
       Field(&T::worker_size, "FFF_WORKER_SIZE"),
       Field(&T::work_stealing, "FFF_WORK_STEALING_ENABLE"),
+      Field(&T::bulk_transfer, "FFF_BULK_TRANSFER_ENABLE"),
       Field(&T::global_queue_batch_size, "FFF_GLOBAL_DEQUE_BATCH_SIZE")
     );
 

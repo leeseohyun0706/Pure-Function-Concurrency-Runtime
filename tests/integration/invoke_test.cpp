@@ -40,7 +40,7 @@ TEST_P(RuntimeMatrixFixture, IndependentTasksReturnCorrectValue) {
     for (int i = 0; i < count; ++i) {
         SCOPED_TRACE(i);
 
-        const double x = static_cast<double>(i);
+        const double x = i;
         // x^2 = x^2
         EXPECT_DOUBLE_EQ(*outputs[i].wait_and_get(), x * x);
     }
