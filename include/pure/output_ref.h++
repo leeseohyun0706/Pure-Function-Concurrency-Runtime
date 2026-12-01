@@ -14,7 +14,8 @@ private:
 
     std::shared_ptr<const Slot> _slot;
     // Task does not need to be owned by OutputRef (It's managed on runtime)
-    std::shared_ptr<Task> _task;
+    // std::shared_ptr<Task> _task;
+    Task* _task;
 
     friend class Runtime;
     template<typename U>
@@ -22,13 +23,13 @@ private:
     template<typename F, typename ...Args>
     friend class PureFuncTask;
 
-    auto slot() const { return _slot; }
+    const auto& slot() const { return _slot; }
     Task& get_task() const { return *_task; }
 
 public:
 
-    explicit OutputRef(std::shared_ptr<const Slot> slot, std::shared_ptr<Task> task)
-    : _slot(std::move(slot)), _task(std::move(task)) {}
+    explicit OutputRef(std::shared_ptr<const Slot> slot, Task* task)
+    : _slot(std::move(slot)), _task(task) {}
 
     std::shared_ptr<const T> wait_and_get() const {
         return {

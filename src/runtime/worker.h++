@@ -53,6 +53,7 @@ public:
     WorkerId workerId() const {
         return _workerId;
     }
+    
     explicit Worker(
         WorkerId workerId,
         SchedulerPolicy& policy,
@@ -87,12 +88,17 @@ public:
     // Second : Stop the worker after all tasks in local deque entirely popped (SchedulerConfiguration::ShutdownMode::Drain).
     // These two options are depended on the SchedulerConfiguration::shutdown_mode
     void stop_request();
+
+    /**
+     * @brief Returns a span of list containing worker's events.
+     */
     std::span<const TraceEvent> records() const;
 
 
     auto get_deque()-> ChaseLevDeque<Task>& { // Local Chase-Lev deque
         return _deque;
     }
+
     spdlog::logger& spdlogger() { return _logger; }
     WorkerStats::Snapshot stats() const { return _stats.snapshot(); }
 

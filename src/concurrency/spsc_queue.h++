@@ -61,34 +61,4 @@ public:
     }
 };
 
-
-/*
- * Use this buffer for each worker to store events without mutex lock because it's local-thread list.
- *
- * Basic Principles
- * - Fixed Capacity
- * - One Object for One Worker Thread
- * - Retain Event Dropped Count
- * - Post Worker-End Readable
- */
-template<typename T>
-class EventSink {
-private:
-    SPSCQueue<T> _buffer;
-    size_t _count{0};
-    size_t _dropped{0};
-
-public:
-    explicit EventSink(size_t capacity = 1024) : _buffer(capacity) {}
-
-    void record(const T& event) {
-        if (!_buffer.push(event)) ++_dropped;
-        else ++_count;
-    }
-
-    std::span<const T> events() const { return {_buffer.data(), _count}; }
-    size_t dropped() const { return _dropped; }
-    size_t count() const { return _count; }
-
-};
 #endif //CONCAL_SPSC_QUEUE_H

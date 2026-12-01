@@ -6,12 +6,19 @@
 #include "tracing/trace_exporter.h++"
 
 void Scheduler::exportTrace(std::ostream &out) {
+
+    if (_executionContext.control.state() != SchedulerState::Stopped)
+        throw std::logic_error("exportTrace() is only available when a scheduler is stopped");
+
     PerfettoTraceExporter exporter;
     std::vector<TraceEvent> events;
     for (auto& worker : _workers) {
         for (auto& event: worker->records())
             events.push_back(event);
     }
+
+
+
     exporter.exportTrace(std::span<const TraceEvent>(events), out);
 }
 
@@ -21,7 +28,7 @@ void Scheduler::seal(Task *task) {
 
 
 void Scheduler::start() {
-    if (_executionContext.control.state() == SchedulerState::Started) {
+    if (_executionContext.control.state() == SchedulerState::Running) {
         throw std::runtime_error("The scheduler is already started.");
     }
     for (auto& worker : _workers) {
@@ -36,7 +43,13 @@ void Scheduler::shutdown() {
     }
 
     if (_config.shutdown_mode == SchedulerConfiguration::ShutdownMode::Drain) {
+        FFF_LOG_INFO(_logger, "draining started");
+
+        spdlog::stopwatch sw;
+
         _executionContext.control.wait_until_drained();
+
+        FFF_LOG_INFO(_logger, "draining finished in {:.3}s", sw);
     }
 
     spdlog::stopwatch sw;
@@ -45,7 +58,7 @@ void Scheduler::shutdown() {
 
     const auto scheduler_stats = _executionContext.stats.snapshot();
 
-    _logger.info("shutdown in {:.3}s    submitted={} complete={} skipped={} failed={}",
+    FFF_LOG_INFO(_logger, "shutdown in {:.3}s    submitted={} complete={} skipped={} failed={}",
         sw, scheduler_stats.submitted,
         scheduler_stats.completed,
         scheduler_stats.skipped,
@@ -57,7 +70,7 @@ void Scheduler::shutdown() {
         auto att = s.stealAttempts;
         auto ok = s.stealSuccesses;
 
-        _logger.info("worker {} : executed={} steals={}/{} ({:.1f}%) parks={}",
+        FFF_LOG_INFO(_logger, "worker {} : executed={} steals={}/{} ({:.1f}%) parks={}",
             w->workerId(),
             s.taskExecuted,
             ok, att, att ? 100.0 * ok / att : 0.0,
@@ -72,6 +85,7 @@ void Scheduler::stop_request()  {
         worker->stop_request();
     }
     _executionContext.signal.notify_all();
+
 }
 
 void Scheduler::join_worker() const {
@@ -83,8 +97,8 @@ void Scheduler::join_worker() const {
 
 Scheduler::Scheduler(LoggingContext &logContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
     : _config(config),
-    _logger(*logContext.make("rt.sc")),
-    _policy(_workers, _logger, _executionContext.stats, _config, _executionContext.signal),
+    _logger(logContext.make("runtime.scheduler")),
+    _policy(_workers, logContext.make("runtime.scheduler.policy"), _executionContext.stats, _config, _executionContext.signal),
     _loggingContext(logContext)
     // _executionContext(_stats, _control, _signal)
     {
@@ -95,7 +109,7 @@ Scheduler::Scheduler(LoggingContext &logContext, SchedulerConfiguration &config,
         const auto& w_id = _workerIdGenerator.next();
         _workers.push_back(std::make_unique<Worker>(
             w_id, _policy, origin,
-            *_loggingContext.make("rt.sc.wo" + std::to_string(w_id._value)),
+            _loggingContext.make("runtime.scheduler.worker_" + std::to_string(w_id._value)),
             _config.worker, tracing, _executionContext));
     }
 }

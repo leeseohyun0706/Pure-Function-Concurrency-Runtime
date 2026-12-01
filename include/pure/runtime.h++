@@ -17,7 +17,7 @@ private:
     IdGenerator<FuncId> _funcIdGenerator;
     IdGenerator<TaskId> _taskIdGenerator;
 
-    std::shared_ptr<spdlog::logger> _logger;
+    spdlog::logger& _logger;
 
     void admit();
     void seal(Task& task);
@@ -36,7 +36,7 @@ private:
     static OutputRef<R> make_output_ref(const std::shared_ptr<TaskT>& task) {
         // Declare slot as std::shared_ptr to store output value.
         auto slot = std::shared_ptr<const OutputSlot<R>>(task, std::addressof(task->output()));
-        return OutputRef<R>{std::move(slot), task};
+        return OutputRef<R>{std::move(slot), task.get()};
     }
 public:
 
@@ -61,7 +61,7 @@ public:
         auto task = create_task(fn, args...);
 
         admit();
-        task->pin();
+        task->pin(task);
 
         // Add dependency for Child Task indicating reference input.
         task->attach_dependencies(args...);
@@ -74,6 +74,8 @@ public:
 
 
     void exportTrace(std::ostream& os);
+
+    const RuntimeConfiguration& getRuntimeConfig() const { return _runtimeConfig; }
 };
 
 

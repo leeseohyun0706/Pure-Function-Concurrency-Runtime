@@ -69,11 +69,14 @@ target_link_libraries(concal
 target_compile_definitions(concal PRIVATE
         SPDLOG_ACTIVE_LEVEL=$<IF:$<CONFIG:Debug>,SPDLOG_LEVEL_TRACE,SPDLOG_LEVEL_INFO>)
 
-if(FFF_BUILD_TESTS OR FFF_BUILD_BENCHMARKS)
+if(FFF_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
 
+if(FFF_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
 
 
 add_executable(quick_example example/quick_example.cpp)

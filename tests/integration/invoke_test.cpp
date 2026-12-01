@@ -105,8 +105,8 @@ TEST_F(DoubleFixture, MonteCarloReduction) {
     auto calc = runtime.func_register(
         [](double x, double y) -> uint64_t {
             return x * x + y * y <= 1.0 ? 1 : 0;
-        }
-        );
+            }
+            );
 
     auto sum = runtime.func_register(
             [](uint64_t a, uint64_t b) { return a + b; }

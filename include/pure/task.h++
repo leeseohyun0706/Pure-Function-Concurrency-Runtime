@@ -9,6 +9,7 @@
 #include "func.h++"
 #include "id.h++"
 #include <pure/detail/successor_list.h++>
+#include <utility>
 
 using SlotType = size_t;
 
@@ -71,7 +72,7 @@ struct ExecResult {
  * @see SuccessorList
  *
  */
-class Task : public std::enable_shared_from_this<Task> {
+class Task  {
 protected:
     /// Immutable identifier assigned to the task.
     const TaskId _taskId;
@@ -94,7 +95,10 @@ public:
     virtual ExecResult execute() = 0; // Execute the task function and return its value or error.
 
     // By using pin() and unpin(), this task owns itself so that it maintains its ownership until call unpin().
-    void pin() { _keepAlive = shared_from_this(); }
+    void pin(std::shared_ptr<Task> self) {
+        // Instead of using shared_from_this(), directly receive self object from Runtime.
+        _keepAlive = std::move(self);
+    }
     std::shared_ptr<Task> unpin() { return std::move(_keepAlive); }
 
 
@@ -138,6 +142,7 @@ protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTE
         _inputs.reset();
         return result;
     }
+
     std::exception_ptr input_error() {
         std::exception_ptr result{nullptr};
         // Use std::apply to grap errors from inputs

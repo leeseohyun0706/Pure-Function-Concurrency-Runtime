@@ -18,7 +18,8 @@ A work-stealing task runtime that runs a DAG of pure functions on a pool of work
 | spdlog        | 1.17.0  |
 | nlohmann_json | 3.12.0  |
 | gtest         | 1.18.0  |
-| benchmaek     | 1.9.4   |
+| benchmaek     | 1.9.5   |
+> A benchmark/1.9.4 occurs a C2y extension error, so uses 1.9.5.
 
 ## Installation Setup
 
@@ -111,3 +112,7 @@ int main() {
     return 0;
 }
 ```
+
+
+
+> `study_notes/` contains **personal study notes** that I learn through this project, so it **may not be completed yet** or **may have wrong information**.

@@ -37,8 +37,8 @@ struct TraceEvent {
     uint64_t _ts{};
     uint64_t _dur{}; // Duration
 
-    TraceEventShape _shape;
-    TraceEventKind _kind;
+    TraceEventShape _shape{TraceEventShape::Instant};
+    TraceEventKind _kind{TraceEventKind::End};
 
     WorkerId _workerId;
     TaskId _taskId;

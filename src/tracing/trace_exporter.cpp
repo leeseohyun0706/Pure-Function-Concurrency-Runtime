@@ -42,5 +42,4 @@ void PerfettoTraceExporter::exportTrace(const std::span<const TraceEvent> &event
     }
 
     output << json{{"traceEvents", std::move(js)}};
-
 }

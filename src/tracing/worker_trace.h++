@@ -18,7 +18,8 @@ private:
 
 public:
     // explicit WorkerTrace(TraceRecorder& recorder) : _recorder(recorder) {}
-    explicit WorkerTrace(TracingConfiguration& config, WorkerId workerId, TraceRecorder::Clock::time_point origin) :_buffer(config.buffer_size),
+    explicit WorkerTrace(TracingConfiguration& config, WorkerId workerId, TraceRecorder::Clock::time_point origin)
+    : _buffer(config.buffer_size),
     _recorder(_buffer, workerId, origin, config) {
     }
 
@@ -57,7 +58,8 @@ public:
     }
 
     auto events() const { return _buffer.events(); }
-
+    size_t count() const { return _buffer.count(); }
+    size_t dropped() const { return _buffer.dropped(); }
 };
 
 #endif //CONCAL_WORKER_TRACE_H

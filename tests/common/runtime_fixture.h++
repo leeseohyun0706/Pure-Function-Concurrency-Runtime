@@ -2,6 +2,7 @@
 #ifndef CONCAL_RUNTIME_FIXTURE_H
 #define CONCAL_RUNTIME_FIXTURE_H
 
+#include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <pure/runtime.h++>
@@ -62,6 +63,21 @@ inline void burn_iterations(size_t iterations) {
 class RuntimeFixture : public ::testing::Test {
 protected:
 
+    static void export_trace(Runtime& runtime) {
+        if (!runtime.getRuntimeConfig().tracing.enable) return;
+
+        auto* testInfo = ::testing::UnitTest::GetInstance()->current_test_info();
+        const std::filesystem::path outDir = traceDir();
+
+        std::string name = std::string{testInfo->test_suite_name()} + "." + testInfo->name();
+        // Because test_suit_name() and name() possibly contain the character '/', it needs to be replaced.
+        std::replace(name.begin(), name.end(), '/', '_');
+
+        std::filesystem::create_directories(traceDir());
+        std::ofstream out(outDir / (name + ".json"));
+        runtime.exportTrace(out);
+    }
+
     Runtime runtime{test::make_config()};
     static const char* traceDir() { return "./traces"; }
 
@@ -73,6 +89,7 @@ protected:
 
     void TearDown() override {
         runtime.shutdown();
+        export_trace(runtime);
     }
 };
 
@@ -98,6 +115,8 @@ protected:
     void TearDown() override {
         if (runtime)
             runtime->shutdown();
+
+        export_trace(*runtime);
     }
 
 };

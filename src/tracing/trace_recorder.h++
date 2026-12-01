@@ -4,7 +4,7 @@
 #include <chrono>
 
 #include "trace_event.h++"
-#include "concurrency/spsc_queue.h++"
+#include "event_sink.h++"
 #include <pure/configuration.h++>
 
 using WorkerRecordBuffer = EventSink<TraceEvent>;
@@ -61,7 +61,7 @@ public:
     void span(TraceEventKind kind, TaskId taskId, uint64_t startNs, uint64_t endNs, uint64_t value = 0);
     void counter(TraceEventKind kind, uint64_t value);
 
-    bool enabled() const noexcept { return _config.enable; }
+    [[nodiscard]] bool enabled() const noexcept { return _config.enable; }
 };
 
 #endif //CONCAL_TRACE_RECORDER_H

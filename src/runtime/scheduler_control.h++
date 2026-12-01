@@ -6,7 +6,8 @@
 
 enum class SchedulerState {
     Created,
-    Started,
+    Running,
+    Draining,
     Stopped
 };
 
@@ -17,12 +18,15 @@ private:
 public:
 
     void admit() {
+        // if (_state.load(std::memory_order_acquire) != SchedulerState::Running)
+        //     return;
         _outstanding.fetch_add(1, std::memory_order_release);
-        // auto s = _state.load();
-        // if (s == SchedulerState::Stopped) {
-        //     retire();
-        //     throw std::runtime_error("Scheduler is stopped");
-        // }
+        auto s = _state.load();
+
+        if (s != SchedulerState::Running) {
+            retire();
+            throw std::runtime_error("Scheduler is not running");
+        }
     }
 
     void retire() {
@@ -30,7 +34,13 @@ public:
             _outstanding.notify_all();
     }
 
-    void wait_until_drained() const {
+    void wait_until_drained() {
+
+        auto expected = SchedulerState::Running;
+
+        if (!_state.compare_exchange_strong(expected, SchedulerState::Draining, std::memory_order_seq_cst))
+            return;
+
         auto n = _outstanding.load(std::memory_order_acquire);
 
         while (n != 0) {
@@ -41,8 +51,10 @@ public:
 
     SchedulerState state() const { return _state.load(std::memory_order_acquire); }
 
-    void mark_started() { _state.store(SchedulerState::Started, std::memory_order_release); }
+    void mark_started() { _state.store(SchedulerState::Running, std::memory_order_release); }
     void mark_stopped() { _state.store(SchedulerState::Stopped, std::memory_order_release); }
+
+    uint64_t outstanding() const { return _outstanding.load(std::memory_order_relaxed); }
 };
 
 #endif //CONCAL_SCHEDULER_CONTROL_H

@@ -8,6 +8,24 @@
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include "pure/configuration.h++"
 
+#define FFF_LOG_TRACE(logger, ...) \
+    SPDLOG_LOGGER_TRACE(&(logger), __VA_ARGS__)
+
+#define FFF_LOG_DEBUG(logger, ...) \
+    SPDLOG_LOGGER_DEBUG(&(logger), __VA_ARGS__)
+
+#define FFF_LOG_INFO(logger, ...) \
+    SPDLOG_LOGGER_INFO(&(logger), __VA_ARGS__)
+
+#define FFF_LOG_WARN(logger, ...) \
+    SPDLOG_LOGGER_WARN(&(logger), __VA_ARGS__)
+
+#define FFF_LOG_ERROR(logger, ...) \
+    SPDLOG_LOGGER_ERROR(&(logger), __VA_ARGS__)
+
+#define FFF_LOG_CRITICAL(logger, ...) \
+    SPDLOG_LOGGER_CRITICAL(&(logger), __VA_ARGS__)
+
 inline spdlog::level::level_enum to_spdlog_level(const LoggingConfiguration::Level& level) {
     switch (level) {
         case LoggingConfiguration::Level::Trace:
@@ -36,16 +54,22 @@ private:
     std::vector<spdlog::sink_ptr> _sinks;
     std::vector<std::shared_ptr<spdlog::logger>> _all; // IDK why a multi-sink example in spdlog github document used std::shared_ptr instead of unique_ptr.
     LoggingConfiguration _config;
+
     std::string _prefix;
 
 public:
-    explicit LoggingContext(const LoggingConfiguration& config) : _config(config) {
-        _sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
+    explicit LoggingContext(const LoggingConfiguration& config)
+        : _config(config)
+    {
+        if (_config.console)
+            _sinks.push_back(std::make_shared<spdlog::sinks::stdout_color_sink_mt>());
         for (auto& s : _sinks)
-            s->set_pattern("[%H:%M:%S.%f] [%^%l%$] [%n] [tid %t] %v");
+            s->set_pattern(
+                "[%H:%M:%S.%f] [%^%l%$] [%n] [tid %t] %v"
+                );
     }
 
-    std::shared_ptr<spdlog::logger> make(std::string_view name) {
+    spdlog::logger& make(std::string_view name) {
         auto l = std::make_shared<spdlog::logger>(
             _prefix + std::string(name),
             _sinks.begin(), _sinks.end()
@@ -54,7 +78,7 @@ public:
         l->set_level(_config.enable ? to_spdlog_level(_config.level) : spdlog::level::off);
         l->flush_on(_config.enable ?  to_spdlog_level(_config.flush_on) : spdlog::level::off);
         _all.push_back(l);
-        return l;
+        return *l;
     }
 
     void flush() const;

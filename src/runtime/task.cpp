@@ -1,6 +1,7 @@
 #include "pure/task.h++"
 
 #include "scheduler.h++"
+#include "pure/logging/logger.h++"
 
 // Set task as complete
 void Task::complete(SchedulerPolicy &scheduler)  {
@@ -32,9 +33,15 @@ bool Task::seal(SchedulerPolicy &scheduler) {
 }
 
 void Task::resolve_dependency(SchedulerPolicy &scheduler) {
+    const auto previous = _pending.fetch_sub(1, std::memory_order_acq_rel);
+
+    if (previous == 0) {
+        FFF_LOG_CRITICAL(scheduler.spdlogger(), "task-dependency underflow: taskId={}", _taskId);
+        std::terminate();
+    }
     // If there is no dependency at the time (also, the early-completed task), make ready itself to the scheduler.
     // pending > 0 means its dependency is not yet resolved, so the pending count of condition that enqueues the task should be 0.
-    if (_pending.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+    if (previous == 1) {
         scheduler.enqueue_ready(this);
     }
 }

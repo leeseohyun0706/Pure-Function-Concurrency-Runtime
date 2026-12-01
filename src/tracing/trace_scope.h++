@@ -14,13 +14,14 @@ private:
 
 public:
     TraceScope(TraceRecorder& recorder, TraceEventKind kind, TaskId taskId = {0}, uint64_t value = 0)
-    : _recorder(recorder), _kind(kind), _taskId(taskId), _value(value), _startNs(_recorder.nowNs()) {}
+    : _recorder(recorder), _kind(kind), _taskId(taskId), _value(value), _startNs(recorder.enabled() ? _recorder.nowNs() : 0) {}
 
     TraceScope(const TraceScope&) = delete;
     TraceScope(TraceScope&&) = delete;
     TraceScope& operator=(const TraceScope&) = delete;
     TraceScope& operator=(TraceScope&&) = delete;
     ~TraceScope() {
+        if (!_recorder.enabled()) return;
         _recorder.span(_kind, _taskId, _startNs, _recorder.nowNs(), _value);
     }
 };

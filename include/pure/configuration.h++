@@ -49,7 +49,7 @@ struct TaskConfiguration {
 
 struct TracingConfiguration {
     bool enable = true;
-    uint32_t buffer_size = 4096 * 2;
+    uint32_t buffer_size = 4096 * 10;
 };
 
 template<>

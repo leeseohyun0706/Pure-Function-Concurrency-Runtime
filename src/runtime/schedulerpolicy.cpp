@@ -16,7 +16,7 @@ SchedulerPolicy::SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& workers, 
 // Takes batch size amounts of tasks from globalQueue and push them to local deque.
 size_t SchedulerPolicy::transfer_batch(ChaseLevDeque<Task> &_deque) {
     if (_config.bulk_transfer) {
-        std::array<Task*, 64> buffer;
+        std::array<Task*, 64> buffer{};
 
         const size_t batch_size = _config.global_queue_batch_size;
 
@@ -90,7 +90,7 @@ std::shared_ptr<Task> SchedulerPolicy::try_find_task(ChaseLevDeque<Task> &_deque
 
 void SchedulerPolicy::inject(Task *task) {
     if (!_injectionQueue.try_push(task)) {
-        _spdlogger.error("global injection queue is full; task {} was not enqueued.", task->taskId());
+        FFF_LOG_ERROR(_spdlogger, "global injection queue is full; task {} was not enqueued.", task->taskId());
         throw std::runtime_error("global injection queue is full");
     }
     _signal.notify_one();
@@ -106,6 +106,6 @@ void SchedulerPolicy::enqueue_ready(Task *task) {
 }
 
 spdlog::logger & SchedulerPolicy::spdlog_for_caller() {
-    if (auto* w = current_worker()) return w->spdlogger();
+    if (auto* w = current_worker(); w && w->belongs_to(*this)) return w->spdlogger();
     return _spdlogger;
 }

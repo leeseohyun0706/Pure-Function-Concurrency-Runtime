@@ -19,6 +19,7 @@
         "CMAKE_PROJECT_TOP_LEVEL_INCLUDES": "${sourceDir}/conan_provider.cmake",
         "CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE": "PRE_TEST",
         "FFF_BUILD_TESTS": "ON",
+        "FFF_BUILD_BENCHMARKS": "ON",
         "FFF_TSAN": "OFF"
       }
     },

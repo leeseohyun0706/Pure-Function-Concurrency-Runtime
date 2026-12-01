@@ -36,11 +36,11 @@ void Worker::task_run(Task *task) {
             _context.stats.completed();
             break;
         case ExecResult::Status::Failed :
-            _logger.error("task {} threw : {}", task->taskId(), describe(result.error));
+            FFF_LOG_ERROR(_logger, "task {} threw : {}", task->taskId(), describe(result.error));
             _context.stats.failed();
             break;
         case ExecResult::Status::Skipped :
-            _logger.error("task {} skipped: parents failed", task->taskId());
+            FFF_LOG_DEBUG(_logger, "task {} skipped: parents failed", task->taskId());
             _context.stats.skipped();
             break;
     }
@@ -91,7 +91,7 @@ void Worker::park(uint64_t epoch) {
 void Worker::run() {
         tls_worker = this;
 
-        SPDLOG_LOGGER_DEBUG(&_logger, "thread started");
+        FFF_LOG_DEBUG(_logger, "thread started");
         spdlog::stopwatch sw;
         // As long as atomic variable _is_stopped is false (Use acquire to read released value).
         while (true) {
@@ -113,7 +113,7 @@ void Worker::run() {
 
         auto exec_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(sw.elapsed());
         _stats.total_execution_ns(exec_ns.count());
-        SPDLOG_LOGGER_DEBUG(&_logger,
+        FFF_LOG_DEBUG(_logger,
             "thread exiting, executed={} exec_time={}ms",
             _stats.snapshot().taskExecuted, sw.elapsed_ms().count());
         tls_worker = nullptr;
@@ -160,6 +160,13 @@ std::span<const TraceEvent> Worker::records() const {
     if (!_is_stopped.load(std::memory_order_acquire)) {
         throw std::runtime_error("Worker::records() called on running state");
     }
+
+    const auto count = _tracer.count();
+    const auto dropped = _tracer.dropped();
+
+    if (dropped > 0)
+        FFF_LOG_WARN(_logger, "trace events missed: dropped={}, capacity={}", dropped, count);
+
     return _tracer.events();
 }
 

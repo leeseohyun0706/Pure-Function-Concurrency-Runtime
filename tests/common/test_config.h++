@@ -12,8 +12,8 @@ namespace test {
         config.scheduler.work_stealing = true;
         config.scheduler.global_queue_batch_size = 8;
 
-        config.tracing.enable = false;
-        config.logging.enable = false;
+        config.tracing.enable = envcfg::get<bool>("FFF_TEST_TRACING_ENABLE", false);
+        config.logging.enable = envcfg::get<bool>("FFF_TEST_LOGGING_ENABLE", false);
 
         return config;
     }
