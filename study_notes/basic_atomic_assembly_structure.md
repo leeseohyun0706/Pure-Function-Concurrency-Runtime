@@ -1,6 +1,6 @@
 # Basic Assembly Structure in ARM64
 
-> This document explains assembly structure only in ARM64, particularly for macOS m1 and ARMv8+ (Because ARMv7 doesn't provide atomic operations as a single instruction, we need to manually insert memory barrier with using a `dme` and `dsb` instruction, and it's really hard to understand).
+> This document explains assembly structure only in ARM64, particularly for macOS m1 and ARMv8+ (Because ARMv7 doesn't provide atomic operations as a single instruction, we need to manually insert memory barrier with using a `dme` and `dsb` instruction).
 
 ARM64 provides 31 amounts of general-purpose registers. When we access such a register, there are two-way to access it in terms of 64bits and 32bits. For 64bits access, we can use register notation `x[0-30]`, while we can use `w[0-30]` for 32bits register access.
 
@@ -34,3 +34,8 @@ stlr w0, [x1].
 ```
 
 `std::memory_order_acquire` and `std::memory_order_release` are mapping to these instructions `ldar` and `stlr` respectively.
+
+
+## CAS (Compare and Swap operation)
+
+### compare_exchange_weak() and compare_exchange_strong

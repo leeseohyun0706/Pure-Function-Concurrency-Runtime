@@ -5,6 +5,8 @@
 #include <exception>
 #include <atomic>
 
+#include "successor_list.h++"
+
 enum class ResultState {
     Empty,
     Ready,
@@ -20,12 +22,16 @@ private:
     std::exception_ptr _error;
     std::atomic<ResultState> _state{ResultState::Empty};
 
+    mutable SuccessorList _successors;
+
     void publish_state(ResultState state) {
         _state.store(state, std::memory_order_release);
         _state.notify_all();
     }
 
 public:
+
+    SuccessorList& successors() const noexcept { return _successors; }
 
     ResultState state() const { return _state.load(std::memory_order_acquire); }
 

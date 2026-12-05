@@ -32,6 +32,23 @@ The abstract of `std::shared_ptr` can be expressed as a c++ class in below.
 struct control_block {
     std::atomic<size_t> use_count{1};
     std::atomic<size_t> weak_count{1};
+    
+    virtual ~control_block() = default;
+    // Call a destorctor of a managed object.
+    virtual void destroy_object() = 0;
+    virtual void delete_this() { delete this; }
+};
+
+template<typename T>
+struct control_block_pointer : control_block {
+    T* ptr;
+
+    explicit control_block_pointer(T* p)
+        : ptr(p) {}
+
+    void destroy_object() noexcept override {
+        delete ptr;
+    }
 };
 
 template<typename T>
@@ -40,12 +57,23 @@ class shared_ptr {
     control_block* _cb = nullptr;
     
     // a helper function that decreases referene count and deallocates a resource. 
-    void release() { ... }
+    void release() {
+        if (!_cb)
+            return;
+        
+        if (_cb->use_count.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+            _cb->destroy_object();
+            
+            if (_cb->weak_count.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+                _cb->delete_this();
+            }
+        }
+    }
 public:
     explicit shared_ptr(T* ptr) : _ptr(ptr) {
-        if (_ptr) _cb = new control_block();
+        if (_ptr) _cb = new control_block_pointer<T>(ptr);
     }
-    
+    shared_ptr() = default;
     ~shared_ptr() { 
         release();
     }
@@ -56,21 +84,27 @@ public:
 
 The member `_ptr` stores the object pointer, while `_cb` points to the control block responsible for managing shared ownership.
 When a deconstructor of shared_ptr is called, it decreases its reference count, then if the count becomes `0`, 
-it automatically frees `_ptr` and `_cb`.
+it automatically frees `_ptr` and `_cb` by using polymorphic methods of `control_block`, `cb->delete_object()` and `cb->delete_this()`.
+
+
 
 The thing in this implementation is what if each pointer variable is allocated in different memory addresses?
-Imagine to call a construct of the shared_ptr.
+Imagine to directly call a construct of the shared_ptr.
 
 ```c++
 // Usage Example
 auto data = shared_ptr<int>(new int(42));
 ```
+There are two allocations with a new operation, ```new int(42)``` for `_ptr`
+, and ```new control_block_pointer<T>(ptr)``` in a constructor of `shared_ptr` for `_cb`.
+
 
 Note that `_cb` and `_ptr` are possibly allocated within different memory areas since it receives an allocated pointer object as an argument.
 Why don't we allocate memory for both `_cb` and `_ptr` in a single operation within the same memory area?
 This idea is applied to `std::make_shared`.
 
 ```c++
+
 template<typename T>
 struct control_block_in_place : control_block {
     alignas(T) unsigned char storage[sizeof(T)];
@@ -82,6 +116,11 @@ struct control_block_in_place : control_block {
     }
     
     T* get_ptr() { return reinterpret_cast<T*>(storage); }
+    
+    void destroy_object() override {
+        get_ptr()->~T();
+    }
+    
 };
 
 template<typename T>
@@ -113,3 +152,5 @@ References
 https://en.cppreference.com/cpp/memory/shared_ptr
 
 https://www.geeksforgeeks.org/cpp/smart-pointers-cpp
+
+https://eel.is/c++draft/util.smartptr.shared

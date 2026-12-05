@@ -1,7 +1,12 @@
-cmake_minimum_required(VERSION 4.2)
+
 
 find_package(benchmark CONFIG REQUIRED)
 
-add_executable(unit_bench unit/queue/chase_lev_deque.cpp)
-target_include_directories(unit_bench PRIVATE ${PROJECT_SOURCE_DIR}/src/concurrency)
-target_link_libraries(unit_bench PRIVATE concal benchmark::benchmark_main)
+add_executable(queue_benchmark unit/queue/chase_lev_deque.cpp
+                            unit/queue/mpmc_queue.cpp)
+
+target_include_directories(queue_benchmark PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/concurrency
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/
+)
+target_link_libraries(queue_benchmark PRIVATE concal benchmark::benchmark_main)

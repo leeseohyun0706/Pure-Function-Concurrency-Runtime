@@ -86,24 +86,28 @@ protected:
 
     std::shared_ptr<Task> _keepAlive; // The ownership of task is owned by itself and managed by pin() and unpin().
 
-    SuccessorList _successors;
+    // SuccessorList _successors;
 public:
 
     explicit Task(const TaskId taskId) : _taskId(taskId) {}
 
+    virtual SuccessorList& successors() = 0;
     virtual ~Task() = default;
     virtual ExecResult execute() = 0; // Execute the task function and return its value or error.
 
     // By using pin() and unpin(), this task owns itself so that it maintains its ownership until call unpin().
     void pin(std::shared_ptr<Task> self) {
         // Instead of using shared_from_this(), directly receive self object from Runtime.
+        // It moves the ownership of self into the member '_keepAlive'.
         _keepAlive = std::move(self);
     }
     std::shared_ptr<Task> unpin() { return std::move(_keepAlive); }
 
 
     void complete(class SchedulerPolicy& scheduler);
-    void depends_on(Task& parent, EdgeNode& node);
+    // void depends_on(Task& parent, EdgeNode& node);
+
+    void depends_on(SuccessorList& successors, EdgeNode& node);
     TaskId taskId() const { return _taskId; }
 
     bool seal(SchedulerPolicy& scheduler);
@@ -132,12 +136,14 @@ protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTE
     // use std::decay_t for generalization.
     std::optional<std::tuple<Input<std::decay_t<Args>>...>> _inputs;
 
-    OutputSlot<R> _outputs;
+    // Allocate output slot independently
+    std::shared_ptr<OutputSlot<R>> _outputs;
+    // OutputSlot<R> _outputs;
 
 
     ExecResult finish_error(ExecResult::Status status, const std::exception_ptr &error) {
         ExecResult result{status, error};
-        _outputs.fail(result.error);
+        _outputs->fail(result.error);
         _state.store(TaskState::Failed, std::memory_order_release);
         _inputs.reset();
         return result;
@@ -161,7 +167,8 @@ protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTE
 
     template<typename T>
     void attach_dependency(const OutputRef<T>& ref, size_t& index) {
-        depends_on(ref.get_task(), _edges[index++]);
+        // depends_on(ref.get_task(), _edges[index++]);
+        depends_on(ref.slot()->successors(), _edges[index++]);
     }
 public:
 
@@ -173,7 +180,7 @@ public:
         (attach_dependency(inputs, index), ...);
     }
 
-    OutputSlot<R>& output() noexcept { return _outputs;}
+    auto& output() const noexcept { return _outputs;}
 
 
     // A count of template arguments and a count of inputs should be the same.
@@ -186,7 +193,8 @@ public:
         )
     : Task(taskId),
     _function(std::move(function)),
-    _inputs(std::in_place, Input<Args>(std::forward<CallArgs>(inputs))...)
+    _inputs(std::in_place, Input<Args>(std::forward<CallArgs>(inputs))...),
+    _outputs(std::make_shared<OutputSlot<R>>())
     {}
 
     ExecResult execute() override {
@@ -210,7 +218,7 @@ public:
                 _inputs.value()
             );
 
-            _outputs.publish(std::move(output));
+            _outputs->publish(std::move(output));
             _state.store(TaskState::Completed, std::memory_order_release);
             _inputs.reset(); // If it's not, inputs are holding their output refs until program end without freed.
             return result;
@@ -224,6 +232,8 @@ public:
     TaskState state() const {
         return _state.load(std::memory_order_acquire);
     }
+
+    SuccessorList& successors() override { return _outputs->successors(); }
 };
 
 

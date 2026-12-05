@@ -14,7 +14,7 @@ SchedulerPolicy::SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& workers, 
 }
 
 // Takes batch size amounts of tasks from globalQueue and push them to local deque.
-size_t SchedulerPolicy::transfer_batch(ChaseLevDeque<Task> &_deque) {
+size_t SchedulerPolicy::transfer_batch(WorkerTaskQueue& _deque) {
     if (_config.bulk_transfer) {
         std::array<Task*, 64> buffer{};
 
@@ -66,9 +66,9 @@ std::shared_ptr<Task> SchedulerPolicy::try_steal_from_workers(Worker& thief) {
     return nullptr;
 }
 
-Task* SchedulerPolicy::refill_from_global(ChaseLevDeque<Task> &_deque) {
+Task* SchedulerPolicy::refill_from_global(WorkerTaskQueue& _deque) {
 
-    Task* first = _injectionQueue.try_pop();
+    auto* first = _injectionQueue.try_pop();
     // If global queue is empty.
     if (!first) return nullptr;
 
@@ -76,10 +76,10 @@ Task* SchedulerPolicy::refill_from_global(ChaseLevDeque<Task> &_deque) {
     return first;
 }
 
-std::shared_ptr<Task> SchedulerPolicy::try_find_task(ChaseLevDeque<Task> &_deque) {
+std::shared_ptr<Task> SchedulerPolicy::try_find_task(WorkerTaskQueue& _deque) {
     // First, tries to pop from local thread deque.
-    if (auto* task = _deque.pop()) {
-        return task->unpin();
+    if (auto task = _deque.try_pop(); task.has_value()) {
+        return task.value()->unpin();
     }
     // Second, tries to steal from global queue.
     if (auto* task = refill_from_global(_deque))

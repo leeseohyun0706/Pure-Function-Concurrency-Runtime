@@ -3,6 +3,8 @@
 
 A work-stealing task runtime that runs a DAG of pure functions on a pool of worker threads.
 
+> `study_notes/` contains **personal study notes** that I learn through this project, so it **may not be completed yet** or **may have wrong information**.
+
 ### System Requirements
 | Name         | Version            |
 |--------------|--------------------|
@@ -112,7 +114,3 @@ int main() {
     return 0;
 }
 ```
-
-
-
-> `study_notes/` contains **personal study notes** that I learn through this project, so it **may not be completed yet** or **may have wrong information**.

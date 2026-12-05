@@ -10,7 +10,7 @@
 #include "concurrency/chase_lev_deque.h++"
 #include "pure/task.h++"
 #include "tracing/worker_trace.h++"
-
+#include <pure/aliases.h++>
 
 struct WorkerExecutionContext;
 
@@ -20,6 +20,7 @@ enum class WorkerState {
     Parked, // There is no executable task.
     Stopped
 };
+
 
 /*
  * Worker executes its tasks included in chase-lev deque on its own thread.
@@ -32,7 +33,7 @@ private:
 
     WorkerId _workerId; // Worker Identity
     WorkerStats _stats; // Statistics
-    ChaseLevDeque<Task> _deque; // Chase-lev Deque
+    WorkerTaskQueue _deque; // Chase-lev Deque
 
     std::thread _thread;
     std::atomic<bool> _is_stopped{true}; // Thread Stop
@@ -95,7 +96,7 @@ public:
     std::span<const TraceEvent> records() const;
 
 
-    auto get_deque()-> ChaseLevDeque<Task>& { // Local Chase-Lev deque
+    auto get_deque()-> WorkerTaskQueue& { // Local Chase-Lev deque
         return _deque;
     }
 

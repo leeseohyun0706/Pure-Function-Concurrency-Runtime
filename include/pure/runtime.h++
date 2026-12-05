@@ -34,9 +34,12 @@ private:
 
     template<typename R, typename TaskT>
     static OutputRef<R> make_output_ref(const std::shared_ptr<TaskT>& task) {
-        // Declare slot as std::shared_ptr to store output value.
-        auto slot = std::shared_ptr<const OutputSlot<R>>(task, std::addressof(task->output()));
-        return OutputRef<R>{std::move(slot), task.get()};
+        // Depreciate - Declare slot as std::shared_ptr to store output value.
+        // Do Not Edit to std::make_shared because it shares the same control block between task and slot.
+        // auto slot = std::shared_ptr<const OutputSlot<R>>(task, std::addressof(task->output()));
+        // return OutputRef<R>{std::move(slot)};
+
+        return OutputRef<R>{task->output()};
     }
 public:
 

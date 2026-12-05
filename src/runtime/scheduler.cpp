@@ -17,8 +17,6 @@ void Scheduler::exportTrace(std::ostream &out) {
             events.push_back(event);
     }
 
-
-
     exporter.exportTrace(std::span<const TraceEvent>(events), out);
 }
 

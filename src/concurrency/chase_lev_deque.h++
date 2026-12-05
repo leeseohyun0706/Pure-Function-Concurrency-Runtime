@@ -3,6 +3,8 @@
 #define CONCAL_DEQUE_H
 #include <atomic>
 
+
+#define CHASE_LEV_DEQUE_CACHE_LINE 128
 /*
  *
  * Memory Order in C++ Standard Library
@@ -26,8 +28,12 @@
 /*
  * Type parameters acquire element type T.
  */
-template<typename T>
+template<
+    typename T,
+    size_t Alignment = CHASE_LEV_DEQUE_CACHE_LINE // Cache line alignment
+>
 class ChaseLevDeque {
+    static_assert(std::is_trivially_copyable_v<T>);
 
     /*
      * Class Ring has slots and previous ring needed to maintain previous tasks.
@@ -35,7 +41,7 @@ class ChaseLevDeque {
      */
     class Ring {
         const std::size_t _capacity;
-        std::unique_ptr<std::atomic<T*>[]> _slots;
+        std::unique_ptr<std::atomic<T>[]> _slots;
         std::unique_ptr<Ring> _previous;
 
     public:
@@ -49,7 +55,7 @@ class ChaseLevDeque {
 
             if (_capacity < 2 || (_capacity & (_capacity - 1)) != 0)
                     throw std::invalid_argument("Capacity must be a power of two >= 2");
-            _slots = std::make_unique<std::atomic<T*>[]>(_capacity);
+            _slots = std::make_unique<std::atomic<T>[]>(_capacity);
 
             for (std::size_t i = 0; i != _capacity; ++i)
                 _slots[i].store(nullptr, std::memory_order_relaxed); // Initialize nullptr
@@ -59,13 +65,13 @@ class ChaseLevDeque {
         Ring(const Ring&) = delete;
         Ring& operator=(const Ring&) = delete;
 
-        std::size_t capacity() const noexcept { return _capacity; }
+        size_t capacity() const noexcept { return _capacity; }
 
-        T* read(std::int64_t index) const noexcept {
+        T read(std::int64_t index) const noexcept {
             return _slots[static_cast<std::size_t>(index) & (_capacity-1)].load(std::memory_order_acquire);
         }
 
-        void write(std::int64_t index, T* task) noexcept {
+        void write(std::int64_t index, T task) noexcept {
             _slots[static_cast<std::size_t>(index) & (_capacity-1)].store(task, std::memory_order_release);
         }
 
@@ -93,10 +99,10 @@ class ChaseLevDeque {
 
 private:
 
-    alignas(64) std::atomic<std::int64_t> _top{0};
-    alignas(64) std::atomic<std::int64_t> _bottom{0};
+    alignas(Alignment) std::atomic<std::int64_t> _top{0};
+    alignas(Alignment) std::atomic<std::int64_t> _bottom{0};
 
-    alignas(64) std::atomic<Ring*> _ring;
+    alignas(Alignment) std::atomic<Ring*> _ring;
 
 
 public:
@@ -107,10 +113,10 @@ public:
     ChaseLevDeque& operator=(const ChaseLevDeque&) = delete;
     ~ChaseLevDeque() {
         auto p = _ring.load(std::memory_order_relaxed);
-        if (p) delete p;
+        delete p;
     }
 
-    void push(T* task) {
+    void push(T task) {
         // if (!task) return;
 
         auto b = _bottom.load(std::memory_order_relaxed);
@@ -144,7 +150,7 @@ public:
         return (_bottom.load(std::memory_order::relaxed) - 1) < _top.load(std::memory_order_relaxed);
     }
 
-    T* pop() {
+    std::optional<T> try_pop() {
         const auto b = _bottom.load(std::memory_order_relaxed) - 1;
         auto* ring = _ring.load(std::memory_order_relaxed);
         _bottom.store(b, std::memory_order_relaxed);
@@ -156,14 +162,14 @@ public:
 
         if (b < t) {
             _bottom.store(b + 1, std::memory_order_release);
-            return nullptr;
+            return std::nullopt;
         }
 
-        T* task = ring->read(b);
+        std::optional<T> task = ring->read(b);
 
         if (t == b) {
             if (!_top.compare_exchange_strong(t, t+1, std::memory_order_seq_cst, std::memory_order_relaxed)) {
-                task = nullptr;
+                task = std::nullopt;
             }
 
             _bottom.store(b+1, std::memory_order_release);
@@ -171,7 +177,8 @@ public:
         return task;
     }
 
-    T* steal() {
+
+    T steal() {
         auto t = _top.load(std::memory_order_acquire);
         std::atomic_thread_fence(std::memory_order_seq_cst);
         auto b = _bottom.load(std::memory_order_acquire);
@@ -181,7 +188,7 @@ public:
 
         auto* ring = _ring.load(std::memory_order_acquire);
 
-        T* task = ring->read(t);
+        T task = ring->read(t);
 
         if (!_top.compare_exchange_strong(t, t+1, std::memory_order_seq_cst, std::memory_order_relaxed)) { return nullptr; }
 
@@ -191,6 +198,7 @@ public:
     std::size_t current_capacity() const noexcept {
         return _ring.load(std::memory_order_acquire)->capacity();
     }
+
 };
 
 #endif //CONCAL_DEQUE_H

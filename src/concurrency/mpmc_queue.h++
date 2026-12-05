@@ -7,15 +7,20 @@
 #include <span>
 #include <utility>
 
-// TODO : UNDERSTANDING HOW IT DOES WORK (I just took that codes...)
-template<typename T>
+#define MPMC_QUEUE_CACHE_LINE 128
+
+template<
+	typename T,
+	size_t Alignment = MPMC_QUEUE_CACHE_LINE // Cache line align
+>
 class MPMCQueue
 // Implementation of Dmitry Vyukov's Bounded MPMC Queue
+// Reference : https://sites.google.com/site/1024cores/home/lock-free-algorithms/queues/bounded-mpmc-queue?pli=1&authuser=0
 {
 public:
 	explicit MPMCQueue(size_t buffer_size)
 		: _capacity(buffer_size), _buffer_mask(_capacity - 1)
-		, _buffer(std::make_unique<Cell[]>(_capacity))
+		, _buffer(std::make_unique<Slot[]>(_capacity))
 	{
 		assert((_capacity >= 2) && ((_capacity & (_capacity - 1)) == 0));
 
@@ -26,9 +31,9 @@ public:
 
 	~MPMCQueue() = default;
 
-	bool enqueue(T const& data)
+	bool try_push(T const& data)
 	{
-		size_t pos = _tail.load(std::memory_order_relaxed);
+		auto pos = _tail.load(std::memory_order_relaxed);
 
 		for (;;)
 		{
@@ -52,9 +57,9 @@ public:
 
 	}
 
-	bool dequeue(T& data)
+	bool try_pop(T& data)
 	{
-		size_t pos = _head.load(std::memory_order_relaxed);
+		auto pos = _head.load(std::memory_order_relaxed);
 
 		for (;;)
 		{
@@ -77,7 +82,8 @@ public:
 		}
 	}
 
-	size_t dequeue_bulk(std::span<T> output) {
+
+	size_t pop_bulk(std::span<T> output) {
 
 		if (output.empty()) return 0;
 
@@ -126,19 +132,20 @@ public:
 
 	}
 private:
-	struct alignas(64) Cell
+	struct alignas(Alignment) Slot
 	{
-		std::atomic<size_t>	_sequence;
+		// _sequence should be updated after write/read for _data
+		std::atomic<size_t>	_sequence; // 'turn' for turn-taking
 		T _data;
 	};
 
 	const size_t _capacity;
 	const size_t _buffer_mask;
 
-	std::unique_ptr<Cell[]> _buffer;
-
-	alignas(64) std::atomic<size_t>	_head{0};
-	alignas(64) std::atomic<size_t> _tail{0};
+	std::unique_ptr<Slot[]> _buffer;
+	// Because both _head and _tail only indicate preempt slot, be able to use relaxed.
+	alignas(Alignment) std::atomic<size_t>	_head{0};
+	alignas(Alignment) std::atomic<size_t> _tail{0};
 
 	MPMCQueue(MPMCQueue const&) = delete;
 	void operator = (MPMCQueue const&) = delete;

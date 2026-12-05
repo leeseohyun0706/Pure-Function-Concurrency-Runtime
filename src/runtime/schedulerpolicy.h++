@@ -9,6 +9,7 @@
 #include <pure/configuration.h++>
 #include <spdlog/spdlog.h>
 #include <span>
+#include <pure/aliases.h++>
 
 class Worker;
 class WorkerSignal;
@@ -23,15 +24,15 @@ public:
 
 
     bool try_push(Task* task) {
-        return _queue.enqueue(task);
+        return _queue.try_push(task);
     }
 
     Task* try_pop() {
         Task* task = nullptr;
-        return _queue.dequeue(task) ? task : nullptr;
+        return _queue.try_pop(task) ? task : nullptr;
     }
 
-    size_t pop_bulk(std::span<Task*> output) { return _queue.dequeue_bulk(output); }
+    size_t pop_bulk(std::span<Task*> output) { return _queue.pop_bulk(output); }
 };
 
 class SchedulerPolicy {
@@ -44,15 +45,15 @@ private:
     spdlog::logger& _spdlogger;
     SchedulerStats& _stats;
     WorkerSignal& _signal;
-    size_t transfer_batch(ChaseLevDeque<Task>& _deque);
-    Task* refill_from_global(ChaseLevDeque<Task>& _deque);
+    size_t transfer_batch(WorkerTaskQueue& _deque);
+    Task* refill_from_global(WorkerTaskQueue& _deque);
 
 public:
     explicit SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& _workers, spdlog::logger& logger, SchedulerStats& stats, SchedulerConfiguration& config, WorkerSignal& signal);
 
     // Note that try_pop and try_steal depends on scheduler policy, separated from Scheduler itself (in order to compare and benchmark in the same scheduler).
     std::shared_ptr<Task> try_steal_from_workers(Worker& thief);
-    std::shared_ptr<Task> try_find_task(ChaseLevDeque<Task> &_deque);
+    std::shared_ptr<Task> try_find_task(WorkerTaskQueue& _deque);
 
     void inject(Task* task);
 

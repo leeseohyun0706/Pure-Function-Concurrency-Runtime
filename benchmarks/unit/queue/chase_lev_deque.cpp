@@ -3,7 +3,7 @@
 
 #include "chase_lev_deque.h++"
 
-using Deque = ChaseLevDeque<uint64_t>;
+using Deque = ChaseLevDeque<uint64_t*>;
 
 static void BM_Deque_push_pop(benchmark::State& state) {
     Deque deque(1024);
@@ -13,7 +13,7 @@ static void BM_Deque_push_pop(benchmark::State& state) {
     for (auto _ : state) {
         deque.push(&dummy);
 
-        auto result = deque.pop();
+        auto result = deque.try_pop();
 
         benchmark::DoNotOptimize(result);
     }
@@ -35,7 +35,7 @@ static void BM_Deque_Steal(benchmark::State& state) {
     uint64_t successes = 0;
 
     for (auto _ : state) {
-        auto result = deque->steal();
+        auto* result = deque->steal();
 
         successes += (result != nullptr);
         benchmark::DoNotOptimize(result);
