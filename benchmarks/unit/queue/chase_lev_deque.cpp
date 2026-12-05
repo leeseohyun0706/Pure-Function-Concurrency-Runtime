@@ -13,9 +13,10 @@ static void BM_Deque_push_pop(benchmark::State& state) {
     for (auto _ : state) {
         deque.push(&dummy);
 
-        auto result = deque.try_pop();
+        uint64_t* tmp;
+        deque.try_pop(tmp);
 
-        benchmark::DoNotOptimize(result);
+        benchmark::DoNotOptimize(tmp);
     }
     state.SetItemsProcessed(state.iterations() * 2);
 }

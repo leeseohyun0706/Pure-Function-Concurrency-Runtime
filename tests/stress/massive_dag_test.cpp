@@ -13,6 +13,8 @@ TEST_P(DualParamFixture, MassiveDAG) {
             };
     });
 
+    runtime.start();
+
     Dual x{0.0, 1.0};
 
     auto results = util::map_range(1, N + 1, [&](size_t i) {
@@ -36,6 +38,8 @@ Dual testFunc(Dual x) {
 
 
 TEST_P(DualParamFixture, DiffTests) {
+
+    runtime.start();
 
     auto results = util::map_range(0, GetParam(), [&](size_t i) {
 

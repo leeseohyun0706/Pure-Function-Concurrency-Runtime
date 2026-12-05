@@ -83,7 +83,6 @@ protected:
 
 
     void SetUp() override {
-        runtime.start();
     }
 
 
@@ -108,7 +107,6 @@ protected:
         config.scheduler.global_queue_batch_size = params.batch_size;
 
         runtime = std::make_unique<Runtime>(config);
-        runtime->start();
     }
 
 

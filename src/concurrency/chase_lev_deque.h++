@@ -150,7 +150,7 @@ public:
         return (_bottom.load(std::memory_order::relaxed) - 1) < _top.load(std::memory_order_relaxed);
     }
 
-    std::optional<T> try_pop() {
+    bool try_pop(T& data) {
         const auto b = _bottom.load(std::memory_order_relaxed) - 1;
         auto* ring = _ring.load(std::memory_order_relaxed);
         _bottom.store(b, std::memory_order_relaxed);
@@ -162,19 +162,21 @@ public:
 
         if (b < t) {
             _bottom.store(b + 1, std::memory_order_release);
-            return std::nullopt;
+            return false;
         }
 
-        std::optional<T> task = ring->read(b);
+        T task = ring->read(b);
 
         if (t == b) {
             if (!_top.compare_exchange_strong(t, t+1, std::memory_order_seq_cst, std::memory_order_relaxed)) {
-                task = std::nullopt;
+                task = nullptr;
             }
 
             _bottom.store(b+1, std::memory_order_release);
         }
-        return task;
+
+        data = task;
+        return task != nullptr;
     }
 
 

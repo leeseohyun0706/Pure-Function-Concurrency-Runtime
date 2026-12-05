@@ -4,7 +4,7 @@
 TEST_F(RuntimeFixture, FailurePropagates) {
     auto boom = runtime.func_register([](double) -> double { throw std::runtime_error("boom"); });
     auto inc  = runtime.func_register([](double x) { return x + 1; });
-
+    runtime.start();
     auto a = runtime.invoke(boom, 1.0);
     auto b = runtime.invoke(inc, a);
     auto c = runtime.invoke(inc, b);

@@ -53,7 +53,7 @@ struct LoggingConfiguration {
   Level level = Level::Info;
   Level flush_on = Level::Warn;
 
-  bool console = true;
+  bool console = false;
 };
 
 template<> struct envcfg::Binding<LoggingConfiguration> {

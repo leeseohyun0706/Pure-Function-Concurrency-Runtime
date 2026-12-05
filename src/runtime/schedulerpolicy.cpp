@@ -42,7 +42,7 @@ size_t SchedulerPolicy::transfer_batch(WorkerTaskQueue& _deque) {
 
 
 
-std::shared_ptr<Task> SchedulerPolicy::try_steal_from_workers(Worker& thief) {
+TaskOwnerPtr SchedulerPolicy::try_steal_from_workers(Worker& thief) {
     // TODO : Create other work-stealing logics (Currently, searching all workers)
 
     if (!_config.work_stealing) return nullptr; // Is there any more awesome way to create configuration branch?
@@ -59,7 +59,8 @@ std::shared_ptr<Task> SchedulerPolicy::try_steal_from_workers(Worker& thief) {
         auto& victim = *_workers[(start + i) % n];
         if (&victim == &thief) continue;
         if (auto* task = victim.try_steal()) {
-            return task->unpin();
+            // return task->unpin();
+            return TaskOwnerPtr{task};
         }
     }
 
@@ -76,14 +77,18 @@ Task* SchedulerPolicy::refill_from_global(WorkerTaskQueue& _deque) {
     return first;
 }
 
-std::shared_ptr<Task> SchedulerPolicy::try_find_task(WorkerTaskQueue& _deque) {
-    // First, tries to pop from local thread deque.
-    if (auto task = _deque.try_pop(); task.has_value()) {
-        return task.value()->unpin();
+TaskOwnerPtr SchedulerPolicy::try_find_task(WorkerTaskQueue& _deque) {
+    // First, try to pop from local thread deque.
+    TaskRawPtr task{nullptr};
+
+    if (_deque.try_pop(task)) {
+        // return task.value()->unpin();
+        return TaskOwnerPtr{task};
     }
-    // Second, tries to steal from global queue.
-    if (auto* task = refill_from_global(_deque))
-        return task->unpin();
+    // Second, try to steal from global queue.
+    if (auto* gtask = refill_from_global(_deque))
+        // return task->unpin();
+        return TaskOwnerPtr{gtask};
     return nullptr;
 }
 

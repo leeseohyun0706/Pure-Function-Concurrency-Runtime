@@ -84,9 +84,10 @@ protected:
     std::atomic<TaskState> _state{TaskState::Ready};
 
 
+#ifdef FFF_SHARED_TASK_OWNERSHIP
     std::shared_ptr<Task> _keepAlive; // The ownership of task is owned by itself and managed by pin() and unpin().
+#endif
 
-    // SuccessorList _successors;
 public:
 
     explicit Task(const TaskId taskId) : _taskId(taskId) {}
@@ -95,6 +96,7 @@ public:
     virtual ~Task() = default;
     virtual ExecResult execute() = 0; // Execute the task function and return its value or error.
 
+#ifdef FFF_SHARED_TASK_OWNERSHIP
     // By using pin() and unpin(), this task owns itself so that it maintains its ownership until call unpin().
     void pin(std::shared_ptr<Task> self) {
         // Instead of using shared_from_this(), directly receive self object from Runtime.
@@ -102,10 +104,9 @@ public:
         _keepAlive = std::move(self);
     }
     std::shared_ptr<Task> unpin() { return std::move(_keepAlive); }
-
+#endif
 
     void complete(class SchedulerPolicy& scheduler);
-    // void depends_on(Task& parent, EdgeNode& node);
 
     void depends_on(SuccessorList& successors, EdgeNode& node);
     TaskId taskId() const { return _taskId; }
@@ -138,7 +139,6 @@ protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTE
 
     // Allocate output slot independently
     std::shared_ptr<OutputSlot<R>> _outputs;
-    // OutputSlot<R> _outputs;
 
 
     ExecResult finish_error(ExecResult::Status status, const std::exception_ptr &error) {
@@ -220,7 +220,6 @@ public:
 
             _outputs->publish(std::move(output));
             _state.store(TaskState::Completed, std::memory_order_release);
-            _inputs.reset(); // If it's not, inputs are holding their output refs until program end without freed.
             return result;
         }
         catch (...) {

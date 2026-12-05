@@ -3,7 +3,7 @@
 #define CONCAL_SCHEDULER_STATS_H
 #include <atomic>
 
-class alignas(64) SchedulerStats {
+class alignas(128) SchedulerStats {
     private:
     std::atomic<uint64_t> _submitted{0};
     std::atomic<uint64_t> _started{0};

@@ -2,7 +2,7 @@
 
 // x^2 + sin(x)
 TEST_F(DualFixture, BasicDAG) {
-
+    runtime.start();
     Dual x{2.0, 1.0};
 
     auto a = runtime.invoke(math.pow, x, 2);
@@ -16,6 +16,7 @@ TEST_F(DualFixture, BasicDAG) {
 
 // sin(sin(sin(x)))
 TEST_F(DualFixture, Chain) {
+    runtime.start();
     Dual x{1.0, 1.0};
 
 
@@ -35,6 +36,7 @@ TEST_F(DualFixture, Chain) {
 // (((10 + 5) * 2) + ((10 + 5) - 3)) / 6 = 7
 TEST_F(DoubleFixture, DiamondDAG) {
 
+    runtime.start();
     auto a = runtime.invoke(math.add, 10, 5);
     auto b = runtime.invoke(math.mul, a, 2);
     auto c = runtime.invoke(math.sub, a, 3);
@@ -56,6 +58,7 @@ TEST_F(RuntimeFixture, ParentAlreadyCompleted) {
     auto square = runtime.func_register([](double x) { return x * x; });
 
     auto inc = runtime.func_register([](double x) { return x + 1; });
+    runtime.start();
 
     auto parent = runtime.invoke(square, 4.0);
     EXPECT_DOUBLE_EQ(*parent.wait_and_get(), 16.0);

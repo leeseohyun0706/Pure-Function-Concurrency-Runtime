@@ -12,21 +12,8 @@ void Task::complete(SchedulerPolicy &scheduler)  {
     );
 }
 
-// void Task::depends_on(Task &parent, EdgeNode& node) {
-//
-//     node.child = this;
-//
-//     _pending.fetch_add(1, std::memory_order_relaxed);
-//
-//     // Put node indicating child into the parent's successor.
-//
-//     if (!parent._successors.try_attach(node)) {
-//         _pending.fetch_sub(1, std::memory_order_acq_rel);
-//     }
-// }
-
 // Parent is a targeted input dependency that needs to connect with node.
-// Thus, depends_on() connects parent with node
+// Thus, depends_on() connects parent's successor with node
 void Task::depends_on(SuccessorList &successors, EdgeNode &node) {
 
     node.child = this;

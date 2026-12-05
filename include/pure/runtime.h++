@@ -5,6 +5,9 @@
 #include <pure/logging/logger.h++>
 #include <pure/configuration.h++>
 #include <pure/task.h++>
+
+#include "aliases.h++"
+
 class Scheduler;
 
 class Runtime {
@@ -29,16 +32,11 @@ private:
     ) {
         // By using std::decay_t, it removes 'const' or '&' stuffs in the type.
         using TaskType = PureFuncTask<R(Params...), std::decay_t<Params>...>;
-        return std::make_shared<TaskType>(_taskIdGenerator.next(), fn, args...);
+        return std::make_unique<TaskType>(_taskIdGenerator.next(), fn, args...);
     }
 
     template<typename R, typename TaskT>
-    static OutputRef<R> make_output_ref(const std::shared_ptr<TaskT>& task) {
-        // Depreciate - Declare slot as std::shared_ptr to store output value.
-        // Do Not Edit to std::make_shared because it shares the same control block between task and slot.
-        // auto slot = std::shared_ptr<const OutputSlot<R>>(task, std::addressof(task->output()));
-        // return OutputRef<R>{std::move(slot)};
-
+    static OutputRef<R> make_output_ref(const std::unique_ptr<TaskT>& task) {
         return OutputRef<R>{task->output()};
     }
 public:
@@ -62,14 +60,18 @@ public:
     auto invoke(const PureFunc<R(Args1...)>& fn, Args2&&... args) {
 
         auto task = create_task(fn, args...);
+        auto output = make_output_ref<R>(task);
 
         admit();
-        task->pin(task);
+
+        // task->pin(task);
 
         // Add dependency for Child Task indicating reference input.
         task->attach_dependencies(args...);
-        auto output = make_output_ref<R>(task);
-        seal(*task);
+
+        TaskRawPtr raw = task.release();
+
+        seal(*raw);
         return output;
     }
 

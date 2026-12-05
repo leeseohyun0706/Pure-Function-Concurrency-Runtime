@@ -15,6 +15,7 @@ TEST_P(RuntimeMatrixFixture, TaskIndependency) {
         }
     );
 
+    runtime->start();
     auto outputs = util::map_range(0, n, [&](size_t i) {
         return runtime->invoke(square, i);
     });
@@ -32,7 +33,7 @@ TEST_P(RuntimeMatrixFixture, IndependentTasksReturnCorrectValue) {
     const auto count = GetParam().task_count;
 
     auto square = runtime->func_register([](double x) { return x * x; });
-
+    runtime->start();
     auto outputs = util::map_range(0, count, [&](size_t i) {
         return runtime->invoke(square, static_cast<double>(i));
     });
@@ -53,7 +54,7 @@ TEST_P(RuntimeMatrixFixture, IndependentTasksReturnCorrectValue) {
  */
 TEST_F(RuntimeFixture, OutputRefLifeTime) {
     auto square = runtime.func_register([](double x) { return x * x; });
-
+    runtime.start();
     auto result = [&] {
         auto tmp = runtime.invoke(square, 5.0);
         return tmp;
@@ -74,6 +75,7 @@ uint64_t compute(uint64_t x, uint32_t iterations) {
 
 TEST_F(RuntimeFixture, Granuly) {
     auto func = runtime.func_register(compute);
+    runtime.start();
 
     std::vector<OutputRef<uint64_t>> outputs;
     for (uint32_t i = 0; i < 10; ++i) {
@@ -112,6 +114,7 @@ TEST_F(DoubleFixture, MonteCarloReduction) {
             [](uint64_t a, uint64_t b) { return a + b; }
     );
 
+    runtime.start();
 
     for (long long i = 0; i < N; ++i) {
         double x = dist(gen);

@@ -27,12 +27,12 @@ public:
         return _queue.try_push(task);
     }
 
-    Task* try_pop() {
+    TaskRawPtr try_pop() {
         Task* task = nullptr;
         return _queue.try_pop(task) ? task : nullptr;
     }
 
-    size_t pop_bulk(std::span<Task*> output) { return _queue.pop_bulk(output); }
+    size_t pop_bulk(std::span<TaskRawPtr> output) { return _queue.pop_bulk(output); }
 };
 
 class SchedulerPolicy {
@@ -46,20 +46,22 @@ private:
     SchedulerStats& _stats;
     WorkerSignal& _signal;
     size_t transfer_batch(WorkerTaskQueue& _deque);
-    Task* refill_from_global(WorkerTaskQueue& _deque);
+    TaskRawPtr refill_from_global(WorkerTaskQueue& _deque);
 
 public:
     explicit SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& _workers, spdlog::logger& logger, SchedulerStats& stats, SchedulerConfiguration& config, WorkerSignal& signal);
 
     // Note that try_pop and try_steal depends on scheduler policy, separated from Scheduler itself (in order to compare and benchmark in the same scheduler).
-    std::shared_ptr<Task> try_steal_from_workers(Worker& thief);
-    std::shared_ptr<Task> try_find_task(WorkerTaskQueue& _deque);
+    // In addition, these two functions return TaskOwnerPtr.
+    TaskOwnerPtr try_steal_from_workers(Worker& thief);
+    TaskOwnerPtr try_find_task(WorkerTaskQueue& _deque);
 
     void inject(Task* task);
 
     void enqueue_ready(Task* task);
 
     // Helper function to get spdlog (if the function is called by global, returns scheduler's spdlogger).
+    [[deprecated("recommend to use logger in its member")]]
     spdlog::logger& spdlog_for_caller();
 
     spdlog::logger& spdlogger() { return _spdlogger; }

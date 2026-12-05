@@ -11,7 +11,9 @@ TEST(DequeTests, BasicLogic) {
     ASSERT_TRUE(deque.empty());
     deque.push(new size_t(100));
     ASSERT_FALSE(deque.empty());
-    delete deque.try_pop().value();
+    size_t* tmp;
+    deque.try_pop(tmp);
+    delete tmp;
     ASSERT_TRUE(deque.empty());
 }
 
