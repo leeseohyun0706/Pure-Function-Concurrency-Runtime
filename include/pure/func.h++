@@ -13,7 +13,6 @@ template<typename Signature>
 class PureFunc;
 
 
-// Warning : DO NOT USE a Capture Lambda (that is actually not pure function since a Lambda captures outside variables or states).
 template<typename R, typename... Args>
 class PureFunc<R(Args...)> {
 private:
@@ -34,7 +33,6 @@ public:
 
 
 // Type Deduction Specialization
-// WHY THEY DON'T GENERALIZE FUNCTION TEMPLATE SIGNATURE???
 template <typename R, typename... Args>
 PureFunc(FuncId, R(*)(Args...)) -> PureFunc<R(Args...)>;
 

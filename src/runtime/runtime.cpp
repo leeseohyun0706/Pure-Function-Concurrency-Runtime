@@ -26,6 +26,7 @@ void Runtime::shutdown() {
 
 Runtime::~Runtime() = default;
 
+
 void Runtime::seal(Task &task) {
     // task.seal(_scheduler->getPolicy());
     _scheduler->seal(&task);
@@ -34,6 +35,10 @@ void Runtime::seal(Task &task) {
 void Runtime::exportTrace(std::ostream &os) {
     if (_runtimeConfig.tracing.enable)
         _scheduler->exportTrace(os);
+}
+
+RuntimeStatsSnapshot Runtime::stats_snapshot() const {
+    return _scheduler->stats_snapshot();
 }
 
 void Runtime::admit() {

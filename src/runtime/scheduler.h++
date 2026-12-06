@@ -43,6 +43,9 @@ public:
     void seal(Task* task);
     void admit() { _executionContext.control.admit(); }
 
+
+    RuntimeStatsSnapshot stats_snapshot() const;
+
 };
 
 

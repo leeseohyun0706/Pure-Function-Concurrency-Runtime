@@ -50,19 +50,23 @@ void Worker::task_run(Task *task) {
     _stats.task_executed();
 }
 
-std::shared_ptr<Task> Worker::find_task() {
+TaskOwnerPtr Worker::find_task() {
     // Try pop from local queue and global queue
     if (auto task = _policy.try_find_task(_deque)) {
-        return task;
+        return TaskOwnerPtr{task};
     }
 
     _stats.steal_attempted();
     _tracer.steal_attempted();
     // Try to steal from another deque by SchedulerPolicy
-    if (auto task = _policy.try_steal_from_workers(*this)) {
+
+    TaskRawPtr raw;
+
+    if (auto steal_count = _policy.try_steal_from_workers(raw, *this); steal_count > 0) {
         _stats.steal_succeeded();
-        _tracer.steal_successed(task->taskId());
-        return task;
+        _stats.stolen_task(steal_count);
+        _tracer.steal_successed(raw->taskId());
+        return TaskOwnerPtr{raw};
     }
     _tracer.steal_failed();
     return nullptr;

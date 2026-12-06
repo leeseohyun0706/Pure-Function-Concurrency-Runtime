@@ -33,6 +33,9 @@ struct SchedulerConfiguration {
   bool bulk_transfer = true;
   uint32_t global_queue_batch_size = 8;
 
+  bool bulk_stealing = true;
+  uint32_t bulk_stealing_batch_size = 8;
+
   WorkerConfiguration worker{};
 };
 

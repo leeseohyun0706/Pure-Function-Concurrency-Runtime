@@ -15,9 +15,18 @@ class Worker;
 class WorkerSignal;
 class SchedulerStats;
 
+using MPMCTaskQueue = MPMCQueue<TaskRawPtr>;
+
+
+template<typename QueueT = MPMCTaskQueue>
+    requires requires(QueueT queue, TaskRawPtr raw)
+{
+    queue.try_push(raw),
+    queue.try_pop(raw);
+}
 class InjectionQueue {
 private:
-    MPMCQueue<Task*> _queue;
+    MPMCTaskQueue _queue;
 
 public:
     explicit InjectionQueue(size_t capacity) : _queue(capacity) {}
@@ -41,20 +50,21 @@ private:
     SchedulerConfiguration& _config;
     std::vector<std::unique_ptr<Worker>>& _workers;
 
-    InjectionQueue _injectionQueue;
+    InjectionQueue<MPMCTaskQueue> _injectionQueue;
     spdlog::logger& _spdlogger;
     SchedulerStats& _stats;
     WorkerSignal& _signal;
     size_t transfer_batch(WorkerTaskQueue& _deque);
     TaskRawPtr refill_from_global(WorkerTaskQueue& _deque);
+    size_t batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue& thief, WorkerTaskQueue& victim);
 
 public:
     explicit SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& _workers, spdlog::logger& logger, SchedulerStats& stats, SchedulerConfiguration& config, WorkerSignal& signal);
 
     // Note that try_pop and try_steal depends on scheduler policy, separated from Scheduler itself (in order to compare and benchmark in the same scheduler).
     // In addition, these two functions return TaskOwnerPtr.
-    TaskOwnerPtr try_steal_from_workers(Worker& thief);
-    TaskOwnerPtr try_find_task(WorkerTaskQueue& _deque);
+    size_t try_steal_from_workers(TaskRawPtr& out, Worker& thief);
+    TaskRawPtr try_find_task(WorkerTaskQueue& _deque);
 
     void inject(Task* task);
 

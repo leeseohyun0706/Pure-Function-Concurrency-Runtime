@@ -7,6 +7,7 @@
 #include <pure/task.h++>
 
 #include "aliases.h++"
+#include "stats.h++"
 
 class Scheduler;
 
@@ -64,8 +65,6 @@ public:
 
         admit();
 
-        // task->pin(task);
-
         // Add dependency for Child Task indicating reference input.
         task->attach_dependencies(args...);
 
@@ -77,10 +76,11 @@ public:
 
     ~Runtime();
 
-
     void exportTrace(std::ostream& os);
 
     const RuntimeConfiguration& getRuntimeConfig() const { return _runtimeConfig; }
+
+    RuntimeStatsSnapshot stats_snapshot() const;
 };
 
 

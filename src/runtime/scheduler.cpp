@@ -24,6 +24,23 @@ void Scheduler::seal(Task *task) {
     task->seal(_policy);
 }
 
+RuntimeStatsSnapshot Scheduler::stats_snapshot() const {
+    if (_executionContext.control.state() != SchedulerState::Stopped)
+        throw std::logic_error(
+            "Stats can only be collected after shutdown"
+        );
+
+    RuntimeStatsSnapshot result;
+
+    result.scheduler = _executionContext.stats.snapshot();
+    result.workers.reserve(_workers.size());
+
+    for (const auto& worker : _workers) {
+        result.workers.push_back(worker->stats());
+    }
+    return result;
+}
+
 
 void Scheduler::start() {
     if (_executionContext.control.state() == SchedulerState::Running) {
@@ -56,12 +73,14 @@ void Scheduler::shutdown() {
 
     const auto scheduler_stats = _executionContext.stats.snapshot();
 
-    FFF_LOG_INFO(_logger, "shutdown in {:.3}s    submitted={} complete={} skipped={} failed={}",
-        sw, scheduler_stats.submitted,
+    FFF_LOG_INFO(_logger, "shutdown in {:.3}s    submitted={} completed={} skipped={} failed={}",
+        sw,
+        scheduler_stats.submitted,
         scheduler_stats.completed,
         scheduler_stats.skipped,
         scheduler_stats.failed
     );
+
 
     for (auto& w : _workers) {
         const auto s = w->stats();

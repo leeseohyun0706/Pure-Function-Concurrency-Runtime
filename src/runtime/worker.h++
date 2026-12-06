@@ -8,7 +8,7 @@
 
 #include "runtime/worker_stats.h++"
 #include "concurrency/chase_lev_deque.h++"
-#include "pure/task.h++"
+#include <pure/task.h++>
 #include "tracing/worker_trace.h++"
 #include <pure/aliases.h++>
 
@@ -27,7 +27,6 @@ enum class WorkerState {
  */
 class Worker {
 private:
-    friend class scheduler;
 
     WorkerConfiguration _config;
 
@@ -45,7 +44,7 @@ private:
     spdlog::logger& _logger;
     WorkerExecutionContext& _context;
 
-    std::shared_ptr<Task> find_task();
+    TaskOwnerPtr find_task();
     void park(uint64_t epoch);
     void task_run(Task* task);
     void run();
@@ -60,7 +59,7 @@ public:
         SchedulerPolicy& policy,
         TraceRecorder::Clock::time_point origin,
         spdlog::logger& logger,
-        WorkerConfiguration& config,
+        const WorkerConfiguration& config,
         TracingConfiguration& tracingConfig,
         WorkerExecutionContext &context
     ) :
@@ -103,7 +102,7 @@ public:
     spdlog::logger& spdlogger() { return _logger; }
     WorkerStats::Snapshot stats() const { return _stats.snapshot(); }
 
-    bool belongs_to(SchedulerPolicy& policy) const { return &policy == &_policy;}
+    bool belongs_to(const SchedulerPolicy& policy) const { return &policy == &_policy;}
 };
 
 inline std::string_view format_as(WorkerState ws) {

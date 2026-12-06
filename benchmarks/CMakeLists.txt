@@ -10,3 +10,13 @@ target_include_directories(queue_benchmark PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/common/
 )
 target_link_libraries(queue_benchmark PRIVATE concal benchmark::benchmark_main)
+
+
+add_executable(runtime_benchmark runtime/runtime_configuration.cpp)
+
+target_include_directories(runtime_benchmark PRIVATE
+        ${PROJECT_SOURCE_DIR}/src/concurrency
+        ${CMAKE_CURRENT_SOURCE_DIR}/common/
+)
+
+target_link_libraries(runtime_benchmark PRIVATE concal benchmark::benchmark_main)

@@ -2,7 +2,7 @@
 #ifndef CONCAL_DEQUE_H
 #define CONCAL_DEQUE_H
 #include <atomic>
-
+#include <span>
 
 #define CHASE_LEV_DEQUE_CACHE_LINE 128
 /*
@@ -195,6 +195,17 @@ public:
         if (!_top.compare_exchange_strong(t, t+1, std::memory_order_seq_cst, std::memory_order_relaxed)) { return nullptr; }
 
         return task;
+    }
+
+    size_t steal_bulk(std::span<T> out) {
+        size_t count = 0;
+        for (; count < out.size(); ++count) {
+            T task = steal();
+            if (!task) break;
+
+            out[count] = task;
+        }
+        return count;
     }
 
     std::size_t current_capacity() const noexcept {
