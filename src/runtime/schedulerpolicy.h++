@@ -18,12 +18,6 @@ class SchedulerStats;
 using MPMCTaskQueue = MPMCQueue<TaskRawPtr>;
 
 
-template<typename QueueT = MPMCTaskQueue>
-    requires requires(QueueT queue, TaskRawPtr raw)
-{
-    queue.try_push(raw),
-    queue.try_pop(raw);
-}
 class InjectionQueue {
 private:
     MPMCTaskQueue _queue;
@@ -36,9 +30,8 @@ public:
         return _queue.try_push(task);
     }
 
-    TaskRawPtr try_pop() {
-        Task* task = nullptr;
-        return _queue.try_pop(task) ? task : nullptr;
+    bool try_pop(TaskRawPtr& out) {
+        return _queue.try_pop(out);
     }
 
     size_t pop_bulk(std::span<TaskRawPtr> output) { return _queue.pop_bulk(output); }
@@ -50,12 +43,12 @@ private:
     SchedulerConfiguration& _config;
     std::vector<std::unique_ptr<Worker>>& _workers;
 
-    InjectionQueue<MPMCTaskQueue> _injectionQueue;
+    InjectionQueue _injectionQueue;
     spdlog::logger& _spdlogger;
     SchedulerStats& _stats;
     WorkerSignal& _signal;
-    size_t transfer_batch(WorkerTaskQueue& _deque);
-    TaskRawPtr refill_from_global(WorkerTaskQueue& _deque);
+
+    size_t refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque);
     size_t batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue& thief, WorkerTaskQueue& victim);
 
 public:

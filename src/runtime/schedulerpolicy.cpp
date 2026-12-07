@@ -15,34 +15,6 @@ SchedulerPolicy::SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& workers, 
 {
 }
 
-// Takes batch size amounts of tasks from globalQueue and push them to local deque.
-size_t SchedulerPolicy::transfer_batch(WorkerTaskQueue& _deque) {
-    if (_config.bulk_transfer) {
-        assert(_config.global_queue_batch_size >= 1);
-        assert(_config.global_queue_batch_size <= MAX_BATCH_SIZE);
-
-        std::array<Task*, MAX_BATCH_SIZE> buffer;
-
-        auto output = std::span{buffer}.first(_config.global_queue_batch_size);
-
-        const auto count =  _injectionQueue.pop_bulk(output);
-
-        for (size_t i = 0; i < count; ++i) {
-            _deque.push(output[i]);
-        }
-
-        return count;
-    }
-
-    size_t r = 0;
-    for (size_t i = 1; i < _config.global_queue_batch_size; i++) {
-        auto* task = _injectionQueue.try_pop();
-        if (!task) break;
-        _deque.push(task);
-        ++r;
-    }
-    return r;
-}
 
 
 size_t SchedulerPolicy::batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue& thief, WorkerTaskQueue &victim) {
@@ -60,11 +32,10 @@ size_t SchedulerPolicy::batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue
     const auto count = victim.steal_bulk(output);
     if (count == 0) return 0;
 
-    if (count > 1) {
-        for (size_t i = 1; i < count; ++i) {
-                thief.push(output[i]);
-        }
+    for (size_t i = 1; i < count; ++i) {
+        thief.push(output[i]);
     }
+    if (count > 1) _signal.notify_one();
     out = output[0];
 
     return count; // including a first element
@@ -100,14 +71,34 @@ size_t SchedulerPolicy::try_steal_from_workers(TaskRawPtr& out, Worker& thief) {
     return 0;
 }
 
-Task* SchedulerPolicy::refill_from_global(WorkerTaskQueue& _deque) {
-
-    auto* first = _injectionQueue.try_pop();
+size_t SchedulerPolicy::refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque) {
     // If global queue is empty.
-    if (!first) return nullptr;
 
-    if (transfer_batch(_deque) > 0) _signal.notify_one();
-    return first;
+    assert(_config.global_queue_batch_size >= 1);
+    assert(_config.global_queue_batch_size <= MAX_BATCH_SIZE);
+
+    const auto batch_size = _config.global_queue_batch_size;
+
+    if (_config.bulk_transfer) {
+        std::array<TaskRawPtr, MAX_BATCH_SIZE> buffer;
+
+        auto output = std::span{buffer}.first(batch_size);
+        const auto count = _injectionQueue.pop_bulk(output);
+
+        if (count == 0) return 0;
+        out = output[0];
+
+        for (size_t i = 1; i < count; ++i) {
+            _deque.push(output[i]);
+        }
+        if (count > 1) _signal.notify_one();
+
+        return count;
+    }
+
+    if (!_injectionQueue.try_pop(out)) return 0;
+
+    return 1;
 }
 
 
@@ -119,8 +110,8 @@ TaskRawPtr SchedulerPolicy::try_find_task(WorkerTaskQueue& _deque) {
         return task;
     }
     // Second, try to steal from global queue.
-    if (auto* gtask = refill_from_global(_deque))
-        return gtask;
+    if (size_t count = refill_from_global(task, _deque); count > 0)
+        return task;
     return nullptr;
 }
 

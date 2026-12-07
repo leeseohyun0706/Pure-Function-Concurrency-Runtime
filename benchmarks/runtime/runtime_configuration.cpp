@@ -64,6 +64,17 @@ namespace benchmark_config {
         return config;
     }
 
+    RuntimeConfiguration bulk_global_transfer(size_t batch_size) {
+
+        auto config = baseline();
+
+        config.scheduler.bulk_transfer = true;
+        config.scheduler.global_queue_batch_size = batch_size;
+
+        return config;
+    }
+
+
 }
 
 
@@ -76,10 +87,7 @@ static void BM_Runtime(
     Runtime runtime{config};
 
     auto fn = runtime.func_register(busy_work);
-    auto fn2 = runtime.func_register([](const PureFunc<uint64_t(uint64_t, size_t)>& f, uint64_t a, size_t b) {
-        // auto res =  r->invoke(f, a, b);
-        // return *res.wait_and_get();
-    });
+
 
     runtime.start();
 
@@ -113,19 +121,31 @@ static void BM_Runtime(
 using namespace benchmark_config;
 
 BENCHMARK_CAPTURE(BM_Runtime, NoSteal, no_stealing())
-    ->Args({100000, 16})->UseRealTime();
+    ->Args({100000, 32})->UseRealTime();
 
-BENCHMARK_CAPTURE(BM_Runtime, Single, single_stealing())
-    ->Args({100000, 16})->UseRealTime();
+BENCHMARK_CAPTURE(BM_Runtime, SingleSteal, single_stealing())
+    ->Args({100000, 32})->UseRealTime();
 
-BENCHMARK_CAPTURE(BM_Runtime, Bulk4, bulk_stealing(4))
-    ->Args({100000, 16})->UseRealTime();
+BENCHMARK_CAPTURE(BM_Runtime, BulkSteal4, bulk_stealing(4))
+    ->Args({100000, 32})->UseRealTime();
 
-BENCHMARK_CAPTURE(BM_Runtime, Bulk8, bulk_stealing(8))
-    ->Args({100000, 16})->UseRealTime();
+BENCHMARK_CAPTURE(BM_Runtime, BulkSteal8, bulk_stealing(8))
+    ->Args({100000, 32})->UseRealTime();
 
-BENCHMARK_CAPTURE(BM_Runtime, Bulk16, bulk_stealing(16))
-    ->Args({100000, 16})->UseRealTime();
+BENCHMARK_CAPTURE(BM_Runtime, BulkSteal16, bulk_stealing(16))
+    ->Args({100000, 32})->UseRealTime();
 
-BENCHMARK_CAPTURE(BM_Runtime, Bulk32, bulk_stealing(32))
-    ->Args({100000, 16})->UseRealTime();
+BENCHMARK_CAPTURE(BM_Runtime, BulkSteal32, bulk_stealing(32))
+    ->Args({100000, 32})->UseRealTime();
+
+BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer4, bulk_global_transfer(4))
+->Args({100000, 32})->UseRealTime();
+
+BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer8, bulk_global_transfer(8))
+->Args({100000, 32})->UseRealTime();
+
+BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer16, bulk_global_transfer(16))
+->Args({100000, 32})->UseRealTime();
+
+BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer32, bulk_global_transfer(32))
+    ->Args({100000, 32})->UseRealTime();

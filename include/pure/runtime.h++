@@ -8,6 +8,7 @@
 
 #include "aliases.h++"
 #include "stats.h++"
+#include "func_registry.h++"
 
 class Scheduler;
 
@@ -21,6 +22,8 @@ private:
     IdGenerator<FuncId> _funcIdGenerator;
     IdGenerator<TaskId> _taskIdGenerator;
 
+    FuncRegistry _funcRegistry;
+
     spdlog::logger& _logger;
 
     void admit();
@@ -31,7 +34,7 @@ private:
         const PureFunc<R(Params...)>& fn,
         Args&&... args
     ) {
-        // By using std::decay_t, it removes 'const' or '&' stuffs in the type.
+        // By using std::decay_t, it removes 'const' or '&' stuffs in the type and put a pointer type.
         using TaskType = PureFuncTask<R(Params...), std::decay_t<Params>...>;
         return std::make_unique<TaskType>(_taskIdGenerator.next(), fn, args...);
     }
@@ -48,14 +51,26 @@ public:
     void shutdown();
 
     template<typename F>
-    auto func_register(F fn) {
-        return PureFunc(_funcIdGenerator.next(), fn);
+    auto func_register(F&& fn) {
+        using T = std::decay_t<F>;
+        using Signature = typename deduce_signature<T>::type;
+
+        return _funcRegistry.add<Signature>(_funcIdGenerator.next(), std::forward<F>(fn));
     }
 
-    template<typename R, typename... Args>
-    auto func_register(R(fn)(Args...)) {
-        return PureFunc<R(Args...)>(_funcIdGenerator.next(), fn);
-    }
+    // template<typename R, typename... Args>
+    // auto func_register(R (fn)(Args...)) {
+    //     return _funcRegistry.add<R(Args...)>(_funcIdGenerator.next(), fn);
+    // }
+
+    // template<typename Signature, typename F>
+    // auto func_register(F&& fn) {
+    //     return _funcRegistry.add<Signature>(
+    //         _funcIdGenerator.next(),
+    //         std::forward<F>(fn)
+    //     );
+    // }
+
 
     template<typename R, typename... Args1, typename... Args2>
     auto invoke(const PureFunc<R(Args1...)>& fn, Args2&&... args) {
