@@ -142,11 +142,13 @@ int main() {
   - [ ] Cache-Line benchmark with full runtime integration
 
   - [ ] Create Benchmark metadata structure in the produced json
+    - [X] Use a state.counters for writing stats
   - [ ] Create analyzing process in benchmark python script
  - Build
    - [ ] Parameterize compiler's macros
    - [ ] Write build automation scripts
  - Runtime
    - [ ] Compile-time branches so that benchmark could run in different compile-time structures
-   - [ ] Create a structure for function registration
+   - [X] Create a structure for function registration
    - [ ] Function metrics collected by each worker (not for using atomic variables)
+   - [ ] Coherence method signature for Queue

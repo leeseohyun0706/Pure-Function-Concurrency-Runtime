@@ -73,10 +73,10 @@ TaskOwnerPtr Worker::find_task() {
 }
 
 void Worker::park(uint64_t epoch) {
+
     _stats.park_attempted();
     _state.store(WorkerState::Parked, std::memory_order_release);
 
-    // Run Stolen Task
     {
         auto scope = _tracer.parking(epoch);
         // wait(observed) makes a current thread block as long as _wakeEpoch is the same as observed.
@@ -112,7 +112,11 @@ void Worker::run() {
             if (_is_stopped.load(std::memory_order_acquire))
                 break;
 
-            park(observed);
+            if (_config.idle == WorkerConfiguration::IdleStrategy::Park)
+                park(observed);
+
+            if (_config.idle == WorkerConfiguration::IdleStrategy::Yield)
+                std::this_thread::yield();
         }
 
         auto exec_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(sw.elapsed());
@@ -155,8 +159,8 @@ void Worker::stop_request() {
     wake();
 }
 
-Task* Worker::try_steal() {
-    return _deque.steal();
+bool Worker::try_steal(TaskRawPtr& out) {
+    return _deque.steal(out);
 }
 
 std::span<const TraceEvent> Worker::records() const {

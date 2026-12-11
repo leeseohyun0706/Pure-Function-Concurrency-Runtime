@@ -36,9 +36,10 @@ static void BM_Deque_Steal(benchmark::State& state) {
     uint64_t successes = 0;
 
     for (auto _ : state) {
-        auto* result = deque->steal();
-
-        successes += (result != nullptr);
+        uint64_t* result;
+        if (deque->steal(result)) {
+            successes++;
+        }
         benchmark::DoNotOptimize(result);
     }
 
@@ -58,7 +59,8 @@ static void BM_Deque_EmptySteal(benchmark::State& state)
 
     for (auto _ : state)
     {
-        auto result = deque.steal();
+        uint64_t* result;
+        deque.steal(result);
         benchmark::DoNotOptimize(result);
     }
 

@@ -5,7 +5,7 @@
 
 constexpr size_t MAX_BATCH_SIZE = 64;
 
-SchedulerPolicy::SchedulerPolicy(std::vector<std::unique_ptr<Worker>>& workers, spdlog::logger& logger, SchedulerStats& stats,  SchedulerConfiguration& config, WorkerSignal& signal)
+SchedulerPolicy::SchedulerPolicy(std::vector<WorkerOwnerPtr>& workers, spdlog::logger& logger, SchedulerStats& stats,  SchedulerConfiguration& config, WorkerSignal& signal)
     : _config(config),
     _workers(workers),
     _injectionQueue(1024 * 64),
@@ -25,7 +25,7 @@ size_t SchedulerPolicy::batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue
     assert(_config.bulk_stealing_batch_size <= MAX_BATCH_SIZE);
 
 
-    std::array<TaskRawPtr, MAX_BATCH_SIZE> buffer;
+    std::array<TaskRawPtr, MAX_BATCH_SIZE> buffer{};
 
     auto output = std::span{buffer}.first(_config.bulk_stealing_batch_size);
 
@@ -44,7 +44,7 @@ size_t SchedulerPolicy::batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue
 size_t SchedulerPolicy::try_steal_from_workers(TaskRawPtr& out, Worker& thief) {
     // TODO : Create other work-stealing logics (Currently, searching all workers)
 
-    if (!_config.work_stealing) return 0; // Is there any more awesome way to create configuration branch?
+    if (!_config.work_stealing) return 0;
 
     const size_t n = _workers.size();
     const size_t start = thief.workerId()._value; // Start with current index
@@ -63,8 +63,7 @@ size_t SchedulerPolicy::try_steal_from_workers(TaskRawPtr& out, Worker& thief) {
             if (const auto count = batch_steal_from_worker(out, thief.get_deque(), victim.get_deque()); count > 0) return count;
         }
         else {
-            out = victim.try_steal();
-            if (out) return 1;
+            if (victim.try_steal(out)) return 1;
         }
     }
 
@@ -72,15 +71,14 @@ size_t SchedulerPolicy::try_steal_from_workers(TaskRawPtr& out, Worker& thief) {
 }
 
 size_t SchedulerPolicy::refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque) {
-    // If global queue is empty.
-
-    assert(_config.global_queue_batch_size >= 1);
-    assert(_config.global_queue_batch_size <= MAX_BATCH_SIZE);
-
-    const auto batch_size = _config.global_queue_batch_size;
 
     if (_config.bulk_transfer) {
-        std::array<TaskRawPtr, MAX_BATCH_SIZE> buffer;
+        assert(_config.global_queue_batch_size >= 1);
+        assert(_config.global_queue_batch_size <= MAX_BATCH_SIZE);
+
+        const auto batch_size = _config.global_queue_batch_size;
+
+        std::array<TaskRawPtr, MAX_BATCH_SIZE> buffer{};
 
         auto output = std::span{buffer}.first(batch_size);
         const auto count = _injectionQueue.pop_bulk(output);
@@ -133,7 +131,7 @@ void SchedulerPolicy::enqueue_ready(Task *task) {
     _stats.submitted();
 }
 
-spdlog::logger & SchedulerPolicy::spdlog_for_caller() {
+spdlog::logger& SchedulerPolicy::spdlog_for_caller() {
     if (auto* w = current_worker(); w && w->belongs_to(*this)) return w->spdlogger();
     return _spdlogger;
 }

@@ -88,6 +88,9 @@ static void BM_Runtime(
 
     auto fn = runtime.func_register(busy_work);
 
+    auto fn2 = runtime.func_register([&runtime, fn](uint64_t a, size_t b) {
+        return runtime.invoke(fn, a, b);
+    });
 
     runtime.start();
 
@@ -95,11 +98,11 @@ static void BM_Runtime(
     const auto complexity = state.range(1);
 
     for (auto _ : state) {
-        std::vector<OutputRef<uint64_t>> outputs;
+        std::vector<OutputRef<OutputRef<uint64_t>>> outputs;
         outputs.reserve(task_count);
 
         for (size_t i = 0; i < task_count; ++i) {
-            outputs.push_back(runtime.invoke(fn, i + 1, complexity));
+            outputs.push_back(runtime.invoke(fn2, i + 1, complexity));
         }
 
         for (auto& output : outputs) {
@@ -120,32 +123,60 @@ static void BM_Runtime(
 
 using namespace benchmark_config;
 
+#define FFF_BENCH_COMPLEXITY_ARGS {8, 16, 32}
+#define FFF_BENCH_TASK_COUNTS_ARGS {100000}
+
+
 BENCHMARK_CAPTURE(BM_Runtime, NoSteal, no_stealing())
-    ->Args({100000, 32})->UseRealTime();
+    ->ArgsProduct( {
+    FFF_BENCH_TASK_COUNTS_ARGS,
+    FFF_BENCH_COMPLEXITY_ARGS
+    })
+    ->UseRealTime();
 
 BENCHMARK_CAPTURE(BM_Runtime, SingleSteal, single_stealing())
-    ->Args({100000, 32})->UseRealTime();
+->ArgsProduct( {
+FFF_BENCH_TASK_COUNTS_ARGS,
+FFF_BENCH_COMPLEXITY_ARGS
+})
+->UseRealTime();
 
 BENCHMARK_CAPTURE(BM_Runtime, BulkSteal4, bulk_stealing(4))
-    ->Args({100000, 32})->UseRealTime();
+->ArgsProduct( {
+FFF_BENCH_TASK_COUNTS_ARGS,
+FFF_BENCH_COMPLEXITY_ARGS
+})
+->UseRealTime();
 
 BENCHMARK_CAPTURE(BM_Runtime, BulkSteal8, bulk_stealing(8))
-    ->Args({100000, 32})->UseRealTime();
+->ArgsProduct( {
+FFF_BENCH_TASK_COUNTS_ARGS,
+FFF_BENCH_COMPLEXITY_ARGS
+})
+->UseRealTime();
 
 BENCHMARK_CAPTURE(BM_Runtime, BulkSteal16, bulk_stealing(16))
-    ->Args({100000, 32})->UseRealTime();
+->ArgsProduct( {
+FFF_BENCH_TASK_COUNTS_ARGS,
+FFF_BENCH_COMPLEXITY_ARGS
+})
+->UseRealTime();
 
 BENCHMARK_CAPTURE(BM_Runtime, BulkSteal32, bulk_stealing(32))
-    ->Args({100000, 32})->UseRealTime();
+->ArgsProduct( {
+FFF_BENCH_TASK_COUNTS_ARGS,
+FFF_BENCH_COMPLEXITY_ARGS
+})
+->UseRealTime();
 
-BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer4, bulk_global_transfer(4))
-->Args({100000, 32})->UseRealTime();
-
-BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer8, bulk_global_transfer(8))
-->Args({100000, 32})->UseRealTime();
-
-BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer16, bulk_global_transfer(16))
-->Args({100000, 32})->UseRealTime();
-
-BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer32, bulk_global_transfer(32))
-    ->Args({100000, 32})->UseRealTime();
+// BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer4, bulk_global_transfer(4))
+// ->Args({100000, 32})->UseRealTime();
+//
+// BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer8, bulk_global_transfer(8))
+// ->Args({100000, 32})->UseRealTime();
+//
+// BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer16, bulk_global_transfer(16))
+// ->Args({100000, 32})->UseRealTime();
+//
+// BENCHMARK_CAPTURE(BM_Runtime, BulkGlobalTransfer32, bulk_global_transfer(32))
+//     ->Args({100000, 32})->UseRealTime();

@@ -80,7 +80,7 @@ public:
     void start();
 
     // This is only called by other threads.
-    Task* try_steal(); // Try to steal from the worker.
+    bool try_steal(TaskRawPtr& out); // Try to steal from the worker.
 
 
     // Because worker thread could be still running when stop signal is received, there are two ways in scheduler policy:

@@ -65,7 +65,8 @@ template<> struct envcfg::Binding<LoggingConfiguration> {
   static constexpr auto fields = std::make_tuple(
     Field(&T::enable, "FFF_LOGGING_ENABLE"),
     Field(&T::level, "FFF_LOGGING_LEVEL"),
-    Field(&T::flush_on, "FFF_LOGGING_FLUSH_LEVEL")
+    Field(&T::flush_on, "FFF_LOGGING_FLUSH_LEVEL"),
+    Field(&T::console, "FFF_LOGGING_CONSOLE_ENABLE")
   );
 };
 

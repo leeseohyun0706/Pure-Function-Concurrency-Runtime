@@ -180,30 +180,27 @@ public:
     }
 
 
-    T steal() {
+    bool steal(T& out) {
         auto t = _top.load(std::memory_order_acquire);
         std::atomic_thread_fence(std::memory_order_seq_cst);
         auto b = _bottom.load(std::memory_order_acquire);
 
         if (t >= b)
-            return nullptr;
+            return false;
 
         auto* ring = _ring.load(std::memory_order_acquire);
 
-        T task = ring->read(t);
+        out = ring->read(t);
 
-        if (!_top.compare_exchange_strong(t, t+1, std::memory_order_seq_cst, std::memory_order_relaxed)) { return nullptr; }
+        if (!_top.compare_exchange_strong(t, t+1, std::memory_order_seq_cst, std::memory_order_relaxed)) { return false; }
 
-        return task;
+        return true;
     }
 
     size_t steal_bulk(std::span<T> out) {
         size_t count = 0;
         for (; count < out.size(); ++count) {
-            T task = steal();
-            if (!task) break;
-
-            out[count] = task;
+            if (!steal(out[count])) break;
         }
         return count;
     }

@@ -11,6 +11,9 @@
 #include "validator.h++"
 #include "field.h++"
 
+#include <algorithm>
+#include <ranges>
+
 
 namespace envcfg {
     template<typename T>
@@ -37,7 +40,11 @@ namespace envcfg {
     // boolean
     template<>
     struct Parser<bool> {
-        static bool parse(std::string_view str) {
+        static bool parse(std::string_view str1) {
+
+            std::string str = std::string{str1};
+            std::ranges::transform(str1, str.begin(), [](unsigned char c) { return std::tolower(c); });
+
             if (str == "true" || str == "1" || str == "on") return true;
             if (str == "false" || str == "0" || str == "off") return false;
 

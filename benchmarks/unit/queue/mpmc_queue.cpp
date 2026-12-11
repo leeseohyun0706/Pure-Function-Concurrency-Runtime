@@ -1,69 +1,14 @@
 #include <benchmark/benchmark.h>
 
 #include "mpmc_queue.h++"
+#include "mutex_queue.h++"
 
 #include <barrier>
 #include <chrono>
 #include <cstdint>
 #include <thread>
 #include <vector>
-#include <queue>
-#include <mutex>
-
 #include "concurrent_runner.h++"
-
-// A baseline of thread safe queue benchmarking
-template <typename T, size_t Alignment>
-class MutexQueue {
-public:
-    MutexQueue(size_t capacity = 1024) {}
-    bool try_push(T value) {
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (stopped_) {
-                return false;
-            }
-            queue_.push(std::move(value));
-        }
-        cv_.notify_one();
-        return true;
-    }
-
-    bool try_pop(T& data) {
-        std::unique_lock<std::mutex> lock(mutex_);
-        cv_.wait(lock, [this] {
-            return stopped_ || !queue_.empty();
-        });
-
-        if (queue_.empty()) {
-            return false;
-        }
-
-        data = std::move(queue_.front());
-        queue_.pop();
-        return true;
-    }
-
-
-    void stop() {
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            stopped_ = true;
-        }
-        cv_.notify_all();
-    }
-
-    bool empty() const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return queue_.empty();
-    }
-
-private:
-    mutable std::mutex mutex_;
-    std::condition_variable cv_;
-    alignas(Alignment) std::queue<T> queue_;
-    bool stopped_ = false;
-};
 
 
 template<typename Queue>
