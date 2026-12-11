@@ -9,12 +9,8 @@
 #include <span>
 #include <pure/aliases.h++>
 
+#include "execution_context.h++"
 #include "concurrency/mutex_queue.h++"
-
-class Worker;
-class WorkerSignal;
-class SchedulerStats;
-
 
 template<
     typename Queue = MPMCTaskQueue,
@@ -52,23 +48,27 @@ private:
     SchedulerConfiguration& _config;
     std::vector<WorkerOwnerPtr>& _workers;
 
-    InjectionQueue<MutexTaskQueue> _injectionQueue;
+    InjectionQueue<> _injectionQueue;
 
 
     spdlog::logger& _spdlogger;
-    SchedulerStats& _stats;
-    WorkerSignal& _signal;
+
+    WorkerExecutionContext& _context;
 
     size_t refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque);
     size_t batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue& thief, WorkerTaskQueue& victim);
 
 public:
-    explicit SchedulerPolicy(std::vector<WorkerOwnerPtr>& _workers, spdlog::logger& logger, SchedulerStats& stats, SchedulerConfiguration& config, WorkerSignal& signal);
+
+
+
+    explicit SchedulerPolicy(std::vector<WorkerOwnerPtr>& _workers, SchedulerConfiguration& config, WorkerExecutionContext& context, spdlog::logger& logger);
 
     // Note that try_pop and try_steal depends on scheduler policy, separated from Scheduler itself (in order to compare and benchmark in the same scheduler).
     // In addition, these two functions return TaskOwnerPtr.
+    template<StealingMode stealing_mode>
     size_t try_steal_from_workers(TaskRawPtr& out, Worker& thief);
-    TaskRawPtr try_find_task(WorkerTaskQueue& _deque);
+    bool try_find_task(TaskRawPtr& out, WorkerTaskQueue& _deque);
 
     void inject(TaskRawPtr task);
 

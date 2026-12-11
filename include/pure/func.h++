@@ -8,10 +8,6 @@
 
 #include <pure/id.h++>
 
-
-#define FFF_PURE_FUNC_CUSTOM_TYPE_ERASURE
-
-
 template<typename Signature>
 class PureFunc;
 
@@ -48,11 +44,6 @@ public:
         }
     }
 
-#ifndef FFF_PURE_FUNC_CUSTOM_TYPE_ERASURE
-    auto invoke(Args... args) const {
-        return _callable(std::forward<Args>(args)...);
-    }
-#endif
 };
 
 

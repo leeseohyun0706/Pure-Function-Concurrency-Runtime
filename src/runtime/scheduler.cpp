@@ -47,7 +47,12 @@ void Scheduler::start() {
         throw std::runtime_error("The scheduler is already started.");
     }
     for (auto& worker : _workers) {
-        worker->start();
+        if (_config.work_stealing && _config.bulk_stealing)
+            worker->start(StealingMode::Bulk);
+        else if (_config.work_stealing)
+            worker->start(StealingMode::Single);
+        else
+            worker->start(StealingMode::Disabled);
     }
     _executionContext.control.mark_started();
 }
@@ -115,9 +120,8 @@ void Scheduler::join_worker() const {
 Scheduler::Scheduler(LoggingContext &logContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
     : _config(config),
     _logger(logContext.make("runtime.scheduler")),
-    _policy(_workers, logContext.make("runtime.scheduler.policy"), _executionContext.stats, _config, _executionContext.signal),
+    _policy(_workers, _config, _executionContext, logContext.make("runtime.scheduler.policy")),
     _loggingContext(logContext)
-    // _executionContext(_stats, _control, _signal)
     {
 
     auto origin = TraceRecorder::Clock::now();

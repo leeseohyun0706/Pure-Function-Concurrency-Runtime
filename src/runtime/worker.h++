@@ -12,7 +12,8 @@
 #include "tracing/worker_trace.h++"
 #include <pure/aliases.h++>
 
-struct WorkerExecutionContext;
+#include "pure/configuration.h++"
+
 
 enum class WorkerState {
     Running,
@@ -44,9 +45,17 @@ private:
     spdlog::logger& _logger;
     WorkerExecutionContext& _context;
 
+
+    template<StealingMode stealing_mode>
     TaskOwnerPtr find_task();
+
     void park(uint64_t epoch);
     void task_run(Task* task);
+
+    template<
+        WorkerConfiguration::IdleStrategy idle_strategy = WorkerConfiguration::IdleStrategy::Park,
+        StealingMode stealing_mode = StealingMode::Bulk
+    >
     void run();
 public:
 
@@ -77,7 +86,8 @@ public:
     void join();
     void wake();
     void submit(Task* task);
-    void start();
+
+    void start(StealingMode stealing_mode);
 
     // This is only called by other threads.
     bool try_steal(TaskRawPtr& out); // Try to steal from the worker.

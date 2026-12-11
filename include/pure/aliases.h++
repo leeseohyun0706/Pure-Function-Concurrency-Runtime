@@ -9,6 +9,7 @@
 #define FFF_DEFAULT_CACHE_LINE std::hardware_destructive_interference_size
 
 class Task;
+
 class Worker;
 
 template<typename T, size_t Alignment>
@@ -38,6 +39,18 @@ concept SchedulerQueueable = requires(QueueT queue, const T& data, T& out, std::
   { queue.pop_bulk(out_span) } -> std::integral;
 };
 
+
+struct WorkerExecutionContext;
+
+class WorkerSignal;
+class SchedulerStats;
+
+
+enum class StealingMode {
+  Disabled,
+  Single,
+  Bulk
+};
 
 
 #endif //CONCAL_ALIASES_H

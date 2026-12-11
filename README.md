@@ -104,7 +104,6 @@ int main() {
     
     const auto pure_add = runtime.func_register(add);
 
-    // Note that captured lambda is not pure function.
     const auto pure_square_lambda = runtime.func_register([](double x) {
         return x * x;
     });

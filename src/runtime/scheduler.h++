@@ -23,7 +23,7 @@ private:
     spdlog::logger& _logger;
 
     WorkerExecutionContext _executionContext;
-    std::vector<std::unique_ptr<class Worker>> _workers;
+    std::vector<WorkerOwnerPtr> _workers;
     SchedulerPolicy _policy;
     IdGenerator<WorkerId> _workerIdGenerator;
     LoggingContext &_loggingContext;

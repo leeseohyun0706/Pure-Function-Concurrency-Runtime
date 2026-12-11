@@ -60,7 +60,7 @@ public:
 template <typename T, size_t Alignment>
 class MutexQueue {
 public:
-    explicit MutexQueue(size_t capacity = 1024) {}
+    explicit MutexQueue(size_t capacity = 1024) : _queue(capacity) {}
     bool try_push(const T& value) {
         {
             std::lock_guard<std::mutex> lock(_mutex);

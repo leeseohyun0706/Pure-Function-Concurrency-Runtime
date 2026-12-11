@@ -50,25 +50,30 @@ void Worker::task_run(Task *task) {
     _stats.task_executed();
 }
 
+template<StealingMode stealing_mode>
 TaskOwnerPtr Worker::find_task() {
-    // Try pop from local queue and global queue
-    if (auto task = _policy.try_find_task(_deque)) {
-        return TaskOwnerPtr{task};
-    }
-
-    _stats.steal_attempted();
-    _tracer.steal_attempted();
-    // Try to steal from another deque by SchedulerPolicy
 
     TaskRawPtr raw;
 
-    if (auto steal_count = _policy.try_steal_from_workers(raw, *this); steal_count > 0) {
-        _stats.steal_succeeded();
-        _stats.stolen_task(steal_count);
-        _tracer.steal_successed(raw->taskId());
+    // Try pop from local queue and global queue
+    if (_policy.try_find_task(raw, _deque)) {
         return TaskOwnerPtr{raw};
     }
-    _tracer.steal_failed();
+
+    if constexpr (stealing_mode != StealingMode::Disabled) {
+        _stats.steal_attempted();
+        _tracer.steal_attempted();
+
+        // Try to steal from another deque by SchedulerPolicy
+        if (auto steal_count = _policy.try_steal_from_workers<stealing_mode>(raw, *this); steal_count > 0) {
+            _stats.steal_succeeded();
+            _stats.stolen_task(steal_count);
+            _tracer.steal_successed(raw->taskId());
+            return TaskOwnerPtr{raw};
+        }
+        _tracer.steal_failed();
+    }
+
     return nullptr;
 }
 
@@ -92,6 +97,7 @@ void Worker::park(uint64_t epoch) {
  * Worker::Run() -> Set Searching -> Try Find Task -> Try Steal -> Set Parked
  *
  */
+template<WorkerConfiguration::IdleStrategy idle_strategy, StealingMode stealing_mode>
 void Worker::run() {
         tls_worker = this;
 
@@ -104,7 +110,7 @@ void Worker::run() {
 
             _state.store(WorkerState::Searching, std::memory_order_release);
 
-            if (auto task = find_task()) {
+            if (auto task = find_task<stealing_mode>()) {
                 task_run(task.get());
                 continue;
             }
@@ -112,11 +118,16 @@ void Worker::run() {
             if (_is_stopped.load(std::memory_order_acquire))
                 break;
 
-            if (_config.idle == WorkerConfiguration::IdleStrategy::Park)
+            if constexpr (idle_strategy == WorkerConfiguration::IdleStrategy::Park) {
                 park(observed);
-
-            if (_config.idle == WorkerConfiguration::IdleStrategy::Yield)
+            }
+            else if constexpr (idle_strategy == WorkerConfiguration::IdleStrategy::Yield) {
                 std::this_thread::yield();
+            }
+            else if constexpr (idle_strategy == WorkerConfiguration::IdleStrategy::SpinThenPark) {
+                park(observed);
+            }
+
         }
 
         auto exec_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(sw.elapsed());
@@ -145,12 +156,43 @@ void Worker::submit(Task *task) {
     wake();
 }
 
+void Worker::start(StealingMode stealing_mode) {
 
-void Worker::start() {
+    auto dispatch_steal = [&](auto next) {
+      switch (stealing_mode) {
+          case StealingMode::Bulk :
+              next(std::integral_constant<StealingMode, StealingMode::Bulk>{});
+              break;
+          case StealingMode::Single :
+              next(std::integral_constant<StealingMode, StealingMode::Single>{});
+              break;
+          case StealingMode::Disabled :
+              next(std::integral_constant<StealingMode, StealingMode::Disabled>{});
+              break;
+      }
+    };
+
     // Store false in variable _is_stopped with release.
     _is_stopped.store(false, std::memory_order_release);
     // When start() executes, creates new thread executing Worker::run.
-    _thread = std::thread(&Worker::run, this);
+    switch (_config.idle) {
+        case WorkerConfiguration::IdleStrategy::Park:
+            dispatch_steal([&]<typename Mode>(Mode steal_c) {
+                _thread = std::thread(&Worker::run<WorkerConfiguration::IdleStrategy::Park, Mode::value>, this);
+            });
+            break;
+        case WorkerConfiguration::IdleStrategy::Yield:
+            dispatch_steal([&]<typename Mode>(Mode steal_c) {
+                _thread = std::thread(&Worker::run<WorkerConfiguration::IdleStrategy::Yield, Mode::value>, this);
+            });
+            break;
+        case WorkerConfiguration::IdleStrategy::SpinThenPark :
+            dispatch_steal([&]<typename Mode>(Mode steal_c) {
+                _thread = std::thread(&Worker::run<WorkerConfiguration::IdleStrategy::SpinThenPark, Mode::value>, this);
+            });
+            break;
+    }
+
 }
 
 void Worker::stop_request() {
