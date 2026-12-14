@@ -1,0 +1,58 @@
+#pragma once
+
+#include "pure/runtime.h++"
+#include "scheduler.h++"
+#include "pure/defines.h++"
+
+template<Policiable Policy>
+Runtime<Policy>::Runtime(const RuntimeConfiguration &config)
+    : _runtimeConfig(config),
+    _loggingContext(config.logging),
+    _scheduler(std::make_unique<Scheduler<Policy>>(_loggingContext, _runtimeConfig.scheduler, _runtimeConfig.tracing)),
+    _logger(_loggingContext.make("runtime"))
+{
+}
+
+
+template<Policiable Policy>
+void Runtime<Policy>::start()  {
+    const auto& s = _runtimeConfig.scheduler;
+    FFF_LOG_INFO(_logger, "starting: workers={} stealing={} batch={} tracing={} (buf={})",
+               s.worker_size, Policy::stealing_mode != StealingMode::Disabled,
+               s.global_queue_batch_size,
+               _runtimeConfig.tracing.enable, _runtimeConfig.tracing.buffer_size);
+    _scheduler->start();
+}
+
+
+template<Policiable Policy>
+void Runtime<Policy>::shutdown() {
+    _scheduler->shutdown();
+    FFF_LOG_INFO(_logger, "safety-shutdown completed");
+    _loggingContext.flush();
+}
+
+
+template<Policiable Policy>
+Runtime<Policy>::~Runtime() = default;
+
+template<Policiable Policy>
+void Runtime<Policy>::seal(Task &task) {
+    _scheduler->seal(&task);
+}
+
+template<Policiable Policy>
+void Runtime<Policy>::exportTrace(std::ostream &os) {
+    if (_runtimeConfig.tracing.enable)
+        _scheduler->exportTrace(os);
+}
+
+template<Policiable Policy>
+RuntimeStatsSnapshot Runtime<Policy>::stats_snapshot() const {
+    return _scheduler->stats_snapshot();
+}
+
+template<Policiable Policy>
+void Runtime<Policy>::admit() {
+    _scheduler->admit();
+}

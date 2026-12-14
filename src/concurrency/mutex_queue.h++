@@ -4,13 +4,12 @@
 #include <mutex>
 #include <condition_variable>
 #include <queue>
-#include <vector>
 #include <cassert>
 
 template<typename T, size_t Alignment>
 class CircularQueue {
 private:
-    alignas(Alignment) std::vector<T> _buffer;
+    alignas(Alignment) std::unique_ptr<T[]> _buffer;
 
     size_t _capacity;
     size_t _front;
@@ -18,58 +17,92 @@ private:
     size_t _size;
     size_t _mask;
 
+
+    T front() const noexcept {
+        return _buffer[_front];
+    }
+
 public:
 
-    explicit CircularQueue(size_t capacity = 1024) : _buffer(capacity), _capacity(capacity), _front(0), _rear(-1), _size(0), _mask(capacity - 1) {
+    explicit CircularQueue(const size_t capacity = 1024) : _buffer(std::make_unique<T[]>(capacity)), _capacity(capacity), _front(0), _rear(-1), _size(0), _mask(capacity - 1) {
         assert((_capacity >= 2) && ((_capacity & (_capacity - 1)) == 0));
     }
 
-    [[nodiscard]] bool empty() const {
+    [[nodiscard]] bool empty() const noexcept {
         return _size == 0;
     }
-    [[nodiscard]] size_t size() const { return _size; }
-    [[nodiscard]] size_t capacity() const { return _capacity; }
-    [[nodiscard]] bool full() const { return _size >= _capacity; }
+    [[nodiscard]] size_t size() const noexcept { return _size; }
+    [[nodiscard]] size_t capacity() const noexcept { return _capacity; }
+    [[nodiscard]] bool full() const noexcept { return _size >= _capacity; }
 
 
-    void pop() {
+    bool try_pop(T& out) noexcept {
         if (empty()) {
-            throw std::underflow_error("Queue is empty");
+            return false;
         }
+        out = std::move(front());
         _front = (_front + 1) & _mask;
         _size--;
+        return true;
     }
-    void push(const T& data) {
+
+    bool try_push(const T& data) noexcept {
         if (full()) {
-            throw std::overflow_error("Queue is full");
+            return false;
         }
         _rear = (_rear + 1) & _mask;
         _buffer[_rear] = data;
         _size++;
+        return true;
     }
 
-    T peek() const {
-        if (empty()) {
-            throw std::underflow_error("Queue is empty");
-        }
-        return _buffer[_front];
-    }
 };
 
 
 template <typename T, size_t Alignment>
-class MutexQueue {
+class FixedMutexQueue {
 public:
-    explicit MutexQueue(size_t capacity = 1024) : _queue(capacity) {}
-    bool try_push(const T& value) {
-        {
-            std::lock_guard<std::mutex> lock(_mutex);
-            if (_stopped) {
-                return false;
-            }
-            _queue.push(std::move(value));
+
+    explicit FixedMutexQueue(size_t capacity = 1024) : _queue(capacity) {}
+
+    bool try_push(const T& value) noexcept {
+        std::lock_guard<std::mutex> lock(_mutex);
+        return _queue.try_push(std::move(value));
+    }
+
+    bool try_pop(T& out) noexcept {
+        std::lock_guard<std::mutex> lock(_mutex);
+        return _queue.try_pop(out);
+    }
+
+    size_t pop_bulk(std::span<T> out) noexcept {
+        std::lock_guard lock(_mutex);
+
+        size_t count = 0;
+
+        while (count < out.size() && !_queue.empty()) {
+            _queue.try_pop(out[count++]);
         }
-        _cv.notify_one();
+
+        return count;
+    }
+
+private:
+    mutable std::mutex _mutex;
+
+    CircularQueue<T, Alignment> _queue;
+};
+
+
+template <typename T, size_t Alignment>
+class DynamicMutexQueue {
+public:
+
+    explicit DynamicMutexQueue() = default;
+
+    bool try_push(const T& value) {
+        std::lock_guard<std::mutex> lock(_mutex);
+        _queue.push(std::move(value));
         return true;
     }
 
@@ -80,23 +113,11 @@ public:
             return false;
         }
 
-        out = std::move(_queue.peek());
+        out = std::move(_queue.front());
+        std::queue<T> qu;
+
         _queue.pop();
         return true;
-    }
-
-
-    void stop() {
-        {
-            std::lock_guard<std::mutex> lock(_mutex);
-            _stopped = true;
-        }
-        _cv.notify_all();
-    }
-
-    bool empty() const {
-        std::lock_guard<std::mutex> lock(_mutex);
-        return _queue.empty();
     }
 
     size_t pop_bulk(std::span<T> out) {
@@ -105,7 +126,7 @@ public:
         size_t count = 0;
 
         while (count < out.size() && !_queue.empty()) {
-            out[count++] = std::move(_queue.peek());
+            out[count++] = std::move(_queue.front());
             _queue.pop();
         }
 
@@ -114,9 +135,8 @@ public:
 
 private:
     mutable std::mutex _mutex;
-    std::condition_variable _cv;
-    alignas(Alignment) CircularQueue<T, Alignment> _queue;
-    bool _stopped = false;
+
+    alignas(Alignment) std::queue<T> _queue;
 };
 
 #endif //CONCAL_MUTEX_QUEUE_H

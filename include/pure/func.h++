@@ -1,11 +1,8 @@
 
 #ifndef CONCAL_FUNC_H
 #define CONCAL_FUNC_H
-#include <variant>
+
 #include <functional>
-#include <memory>
-
-
 #include <pure/id.h++>
 
 template<typename Signature>
@@ -21,12 +18,9 @@ private:
     const void* _context;
     Callable _callable;
 
-
-
 public:
 
-    // PureFunc(const FuncId& id, R(*fn)(Args...)) : _id(id), _callable(fn) {}
-    PureFunc(FuncId id, const void* context, Callable callable) : _id(id), _context(context), _callable(callable) {}
+    PureFunc(const FuncId id, const void* context, Callable callable) : _id(id), _context(context), _callable(callable) {}
 
     auto invoke(Args... args) const {
         return _callable(_context, std::forward<Args>(args)...);

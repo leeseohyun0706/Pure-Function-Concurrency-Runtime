@@ -41,16 +41,16 @@ struct MathFuncs {
  PureFunc<T(T, int)> pow;
  PureFunc<T(T)> exp, sin, cos;
 
-
- explicit MathFuncs(Runtime& rt)
+ template<typename Policy>
+ explicit MathFuncs(Runtime<Policy>& rt)
      : add(rt.func_register(GenericMath::add<T>)),
        sub(rt.func_register(GenericMath::sub<T>)),
        mul(rt.func_register(GenericMath::mul<T>)),
+       div(rt.func_register(GenericMath::div<T>)),
        pow(rt.func_register(GenericMath::pow<T>)),
        exp(rt.func_register(GenericMath::exp<T>)),
        sin(rt.func_register(GenericMath::sin<T>)),
-       cos(rt.func_register(GenericMath::cos<T>)),
-       div(rt.func_register(GenericMath::div<T>)) {}
+       cos(rt.func_register(GenericMath::cos<T>)) {}
 };
 
 

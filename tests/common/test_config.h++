@@ -9,7 +9,6 @@ namespace test {
         RuntimeConfiguration config;
 
         config.scheduler.worker_size = 4;
-        config.scheduler.work_stealing = true;
         config.scheduler.global_queue_batch_size = 8;
 
 
@@ -19,6 +18,13 @@ namespace test {
 
         return config;
     }
+
+    struct TestPolicyConfiguration : PolicyConfiguration {
+
+        static constexpr bool logging_enable = false;
+        static constexpr bool stats_enable = false;
+        static constexpr bool tracing_enable = false;
+    };
 }
 
 #endif //CONCAL_TEST_CONFIG_H

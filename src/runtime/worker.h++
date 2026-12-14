@@ -26,6 +26,7 @@ enum class WorkerState {
 /*
  * Worker executes its tasks included in chase-lev deque on its own thread.
  */
+template<Policiable Policy>
 class Worker {
 private:
 
@@ -38,24 +39,21 @@ private:
     std::thread _thread;
     std::atomic<bool> _is_stopped{true}; // Thread Stop
     std::atomic<WorkerState> _state{WorkerState::Stopped};
-    SchedulerPolicy& _policy;
+    SchedulerPolicy<Policy>& _policy;
 
     // Debugging
     WorkerTrace _tracer;
-    spdlog::logger& _logger;
+    Logger& _logger;
+
     WorkerExecutionContext& _context;
 
 
-    template<StealingMode stealing_mode>
     TaskOwnerPtr find_task();
 
     void park(uint64_t epoch);
-    void task_run(Task* task);
 
-    template<
-        WorkerConfiguration::IdleStrategy idle_strategy = WorkerConfiguration::IdleStrategy::Park,
-        StealingMode stealing_mode = StealingMode::Bulk
-    >
+    void task_run(TaskRawPtr task);
+
     void run();
 public:
 
@@ -65,7 +63,7 @@ public:
     
     explicit Worker(
         WorkerId workerId,
-        SchedulerPolicy& policy,
+        SchedulerPolicy<Policy>& policy,
         TraceRecorder::Clock::time_point origin,
         spdlog::logger& logger,
         const WorkerConfiguration& config,
@@ -87,7 +85,7 @@ public:
     void wake();
     void submit(Task* task);
 
-    void start(StealingMode stealing_mode);
+    void start();
 
     // This is only called by other threads.
     bool try_steal(TaskRawPtr& out); // Try to steal from the worker.
@@ -96,7 +94,7 @@ public:
     // Because worker thread could be still running when stop signal is received, there are two ways in scheduler policy:
     // First : Just entirely stop the worker when stop is requested, regardless of whether local deque is empty or not (SchedulerConfiguration::ShutdownMode::Cancel).
     // Second : Stop the worker after all tasks in local deque entirely popped (SchedulerConfiguration::ShutdownMode::Drain).
-    // These two options are depended on the SchedulerConfiguration::shutdown_mode
+    // These two options are applied by the SchedulerConfiguration::shutdown_mode
     void stop_request();
 
     /**
@@ -105,14 +103,14 @@ public:
     std::span<const TraceEvent> records() const;
 
 
-    auto get_deque()-> WorkerTaskQueue& { // Local Chase-Lev deque
+    WorkerTaskQueue& get_deque() { // Local Chase-Lev deque
         return _deque;
     }
 
-    spdlog::logger& spdlogger() { return _logger; }
+    Logger& logger() { return _logger; }
     WorkerStats::Snapshot stats() const { return _stats.snapshot(); }
 
-    bool belongs_to(const SchedulerPolicy& policy) const { return &policy == &_policy;}
+    bool belongs_to(const auto& policy) const { return &policy == &_policy; }
 };
 
 inline std::string_view format_as(WorkerState ws) {
@@ -131,5 +129,9 @@ inline std::string_view format_as(WorkerState ws) {
 }
 
 
-Worker* current_worker();
+template<typename Policy>
+Worker<Policy>* current_worker();
+
+#include "worker.tpp"
+
 #endif //CONCAL_WORKER_H

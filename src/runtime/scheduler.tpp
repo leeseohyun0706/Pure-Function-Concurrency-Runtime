@@ -1,3 +1,4 @@
+#pragma once
 
 #include "scheduler.h++"
 #include "runtime/worker.h++"
@@ -5,7 +6,8 @@
 #include <pure/logging/logger.h++>
 #include "tracing/trace_exporter.h++"
 
-void Scheduler::exportTrace(std::ostream &out) {
+template<typename Policy>
+void Scheduler<Policy>::exportTrace(std::ostream &out) {
 
     if (_executionContext.control.state() != SchedulerState::Stopped)
         throw std::logic_error("exportTrace() is only available when a scheduler is stopped");
@@ -20,11 +22,15 @@ void Scheduler::exportTrace(std::ostream &out) {
     exporter.exportTrace(std::span<const TraceEvent>(events), out);
 }
 
-void Scheduler::seal(Task *task) {
-    task->seal(_policy);
+
+template<typename Policy>
+void Scheduler<Policy>::seal(TaskRawPtr task) {
+    task->seal<Policy>(_policy);
 }
 
-RuntimeStatsSnapshot Scheduler::stats_snapshot() const {
+
+template<typename Policy>
+RuntimeStatsSnapshot Scheduler<Policy>::stats_snapshot() const {
     if (_executionContext.control.state() != SchedulerState::Stopped)
         throw std::logic_error(
             "Stats can only be collected after shutdown"
@@ -42,67 +48,71 @@ RuntimeStatsSnapshot Scheduler::stats_snapshot() const {
 }
 
 
-void Scheduler::start() {
+template<typename Policy>
+void Scheduler<Policy>::start() {
     if (_executionContext.control.state() == SchedulerState::Running) {
         throw std::runtime_error("The scheduler is already started.");
     }
+
     for (auto& worker : _workers) {
-        if (_config.work_stealing && _config.bulk_stealing)
-            worker->start(StealingMode::Bulk);
-        else if (_config.work_stealing)
-            worker->start(StealingMode::Single);
-        else
-            worker->start(StealingMode::Disabled);
+        worker->start();
     }
     _executionContext.control.mark_started();
 }
 
-void Scheduler::shutdown() {
+
+template<typename Policy>
+void Scheduler<Policy>::shutdown() {
     if (_executionContext.control.state() == SchedulerState::Stopped) {
         throw std::runtime_error("The scheduler is already stopped");
     }
 
     if (_config.shutdown_mode == SchedulerConfiguration::ShutdownMode::Drain) {
-        FFF_LOG_INFO(_logger, "draining started");
+        if constexpr (Policy::logging_enable)
+            FFF_LOG_INFO(_logger, "draining started");
 
         spdlog::stopwatch sw;
 
         _executionContext.control.wait_until_drained();
 
-        FFF_LOG_INFO(_logger, "draining finished in {:.3}s", sw);
+        if constexpr (Policy::logging_enable)
+            FFF_LOG_INFO(_logger, "draining finished in {:.3}s", sw);
     }
 
     spdlog::stopwatch sw;
     stop_request();
     join_worker();
 
-    const auto scheduler_stats = _executionContext.stats.snapshot();
+    if constexpr (Policy::logging_enable) {
+        const auto scheduler_stats = _executionContext.stats.snapshot();
 
-    FFF_LOG_INFO(_logger, "shutdown in {:.3}s    submitted={} completed={} skipped={} failed={}",
-        sw,
-        scheduler_stats.submitted,
-        scheduler_stats.completed,
-        scheduler_stats.skipped,
-        scheduler_stats.failed
-    );
-
-
-    for (auto& w : _workers) {
-        const auto s = w->stats();
-        auto att = s.stealAttempts;
-        auto ok = s.stealSuccesses;
-
-        FFF_LOG_INFO(_logger, "worker {} : executed={} steals={}/{} ({:.1f}%) parks={}",
-            w->workerId(),
-            s.taskExecuted,
-            ok, att, att ? 100.0 * ok / att : 0.0,
-            s.parkedAttempts
+        FFF_LOG_INFO(_logger, "shutdown in {:.3}s    submitted={} completed={} skipped={} failed={}",
+            sw,
+            scheduler_stats.submitted,
+            scheduler_stats.completed,
+            scheduler_stats.skipped,
+            scheduler_stats.failed
         );
+
+        for (auto& w : _workers) {
+            const auto s = w->stats();
+            auto att = s.stealAttempts;
+            auto ok = s.stealSuccesses;
+            FFF_LOG_INFO(_logger, "worker {} : executed={} steals={}/{} ({:.1f}%) parks={}",
+                w->workerId(),
+                s.taskExecuted,
+                ok, att, att ? 100.0 * ok / att : 0.0,
+                s.parkedAttempts
+            );
+        }
     }
+
     _executionContext.control.mark_stopped();
 }
 
-void Scheduler::stop_request()  {
+
+template<typename Policy>
+void Scheduler<Policy>::stop_request()  {
     for (auto& worker : _workers) {
         worker->stop_request();
     }
@@ -110,31 +120,35 @@ void Scheduler::stop_request()  {
 
 }
 
-void Scheduler::join_worker() const {
+
+template<typename Policy>
+void Scheduler<Policy>::join_worker() const {
     for (auto& worker : _workers) {
         worker->join();
     }
 }
 
 
-Scheduler::Scheduler(LoggingContext &logContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
+template<typename Policy>
+Scheduler<Policy>::Scheduler(LoggingContext &loggingContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
     : _config(config),
-    _logger(logContext.make("runtime.scheduler")),
-    _policy(_workers, _config, _executionContext, logContext.make("runtime.scheduler.policy")),
-    _loggingContext(logContext)
+    _loggingContext(loggingContext),
+    _logger(loggingContext.make("runtime.scheduler")),
+    _policy(_workers, _config, _executionContext, loggingContext.make("runtime.scheduler.policy"))
     {
 
     auto origin = TraceRecorder::Clock::now();
 
     for (size_t i = 0; i < _config.worker_size; i++) {
         const auto& w_id = _workerIdGenerator.next();
-        _workers.push_back(std::make_unique<Worker>(
+        _workers.push_back(std::make_unique<Worker<Policy>>(
             w_id, _policy, origin,
             _loggingContext.make("runtime.scheduler.worker_" + std::to_string(w_id._value)),
             _config.worker, tracing, _executionContext));
     }
 }
 
-Scheduler::~Scheduler() {
+template<typename Policy>
+Scheduler<Policy>::~Scheduler() {
     if (_executionContext.control.state() != SchedulerState::Stopped) shutdown();
 }

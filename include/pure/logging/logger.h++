@@ -8,23 +8,7 @@
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include "pure/configuration.h++"
 
-#define FFF_LOG_TRACE(logger, ...) \
-    SPDLOG_LOGGER_TRACE(&(logger), __VA_ARGS__)
 
-#define FFF_LOG_DEBUG(logger, ...) \
-    SPDLOG_LOGGER_DEBUG(&(logger), __VA_ARGS__)
-
-#define FFF_LOG_INFO(logger, ...) \
-    SPDLOG_LOGGER_INFO(&(logger), __VA_ARGS__)
-
-#define FFF_LOG_WARN(logger, ...) \
-    SPDLOG_LOGGER_WARN(&(logger), __VA_ARGS__)
-
-#define FFF_LOG_ERROR(logger, ...) \
-    SPDLOG_LOGGER_ERROR(&(logger), __VA_ARGS__)
-
-#define FFF_LOG_CRITICAL(logger, ...) \
-    SPDLOG_LOGGER_CRITICAL(&(logger), __VA_ARGS__)
 
 inline spdlog::level::level_enum to_spdlog_level(const LoggingConfiguration::Level& level) {
     switch (level) {

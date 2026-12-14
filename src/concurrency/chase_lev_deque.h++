@@ -79,9 +79,11 @@ class ChaseLevDeque {
             std::int64_t top,
             std::int64_t bottom
             ) const {
+
             if (_capacity > static_cast<std::size_t>(std::numeric_limits<std::int64_t>::max() / 2)) {
                 throw std::length_error("Capacity limit");
             }
+
             // Create new ring of Capacity * 2
             auto next = std::make_unique<Ring>(_capacity * 2);
 
@@ -117,7 +119,6 @@ public:
     }
 
     void push(T task) {
-        // if (!task) return;
 
         auto b = _bottom.load(std::memory_order_relaxed);
         auto t = _top.load(std::memory_order_acquire);
@@ -150,7 +151,7 @@ public:
         return (_bottom.load(std::memory_order::relaxed) - 1) < _top.load(std::memory_order_relaxed);
     }
 
-    bool try_pop(T& data) {
+    bool try_pop(T& data) noexcept {
         const auto b = _bottom.load(std::memory_order_relaxed) - 1;
         auto* ring = _ring.load(std::memory_order_relaxed);
         _bottom.store(b, std::memory_order_relaxed);
@@ -180,7 +181,7 @@ public:
     }
 
 
-    bool steal(T& out) {
+    bool steal(T& out) noexcept {
         auto t = _top.load(std::memory_order_acquire);
         std::atomic_thread_fence(std::memory_order_seq_cst);
         auto b = _bottom.load(std::memory_order_acquire);
@@ -197,7 +198,7 @@ public:
         return true;
     }
 
-    size_t steal_bulk(std::span<T> out) {
+    size_t steal_bulk(std::span<T> out) noexcept {
         size_t count = 0;
         for (; count < out.size(); ++count) {
             if (!steal(out[count])) break;

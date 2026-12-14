@@ -50,6 +50,7 @@ inline void DoNotOptimize(T const& value) {
 
 #endif
 
+
 // Burning cpu operations for given times
 inline void burn_iterations(size_t iterations) {
     double acc = 1.0;
@@ -63,7 +64,8 @@ inline void burn_iterations(size_t iterations) {
 class RuntimeFixture : public ::testing::Test {
 protected:
 
-    static void export_trace(Runtime& runtime) {
+    template<typename Policy>
+    static void export_trace(Runtime<Policy>& runtime) {
         if (!runtime.getRuntimeConfig().tracing.enable) return;
 
         auto* testInfo = ::testing::UnitTest::GetInstance()->current_test_info();
@@ -78,7 +80,8 @@ protected:
         runtime.exportTrace(out);
     }
 
-    Runtime runtime{test::make_config()};
+    Runtime<test::TestPolicyConfiguration> runtime{test::make_config()};
+
     static const char* traceDir() { return "./traces"; }
 
 
@@ -90,12 +93,13 @@ protected:
         runtime.shutdown();
         export_trace(runtime);
     }
+
 };
 
 class RuntimeMatrixFixture : public RuntimeFixture, public ::testing::WithParamInterface<RuntimeTestCase> {
 protected:
 
-    std::unique_ptr<Runtime> runtime;
+    std::unique_ptr<Runtime<test::TestPolicyConfiguration>> runtime;
 
     void SetUp() override {
         const auto& params = GetParam();
@@ -103,10 +107,9 @@ protected:
         auto config = test::make_config();
 
         config.scheduler.worker_size = params.workers;
-        config.scheduler.work_stealing = params.work_stealing;
         config.scheduler.global_queue_batch_size = params.batch_size;
 
-        runtime = std::make_unique<Runtime>(config);
+        runtime = std::make_unique<Runtime<test::TestPolicyConfiguration>>(config);
     }
 
 

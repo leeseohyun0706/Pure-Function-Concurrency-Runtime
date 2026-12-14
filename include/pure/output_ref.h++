@@ -2,8 +2,10 @@
 
 #ifndef CONCAL_OUTPUT_REF_H
 #define CONCAL_OUTPUT_REF_H
+
 #include <memory>
-#include "pure/detail/output_slot.h++"
+#include <pure/detail/output_slot.h++>
+#include <pure/runtime.h++>
 
 class Task;
 
@@ -13,23 +15,19 @@ private:
     using Slot = OutputSlot<T>;
 
     std::shared_ptr<const Slot> _slot;
-    // Task does not need to be owned by OutputRef (It's managed on runtime)
-    // std::shared_ptr<Task> _task;
-    // Task* _task;
 
-    friend class Runtime;
     template<typename U>
     friend class Input;
     template<typename F, typename ...Args>
     friend class PureFuncTask;
 
-    const auto& slot() const { return _slot; }
-    // Task& get_task() const { return *_task; }
+    const auto& slot() const noexcept { return _slot; }
 
 public:
 
-    explicit OutputRef(std::shared_ptr<const Slot> slot)
-    : _slot(std::move(slot)) {}
+    explicit OutputRef(std::shared_ptr<const Slot> slot) noexcept
+    : _slot(std::move(slot))
+    {}
 
     std::shared_ptr<const T> wait_and_get() const {
         return {
@@ -38,11 +36,13 @@ public:
         };
     }
 
+    const T& operator*() const noexcept { return *wait_and_get(); }
+
     const T& read_ready() const {
         return _slot->read_ready();
     }
 
-    void wait() const { return _slot->wait(); }
+    void wait() const noexcept { return _slot->wait(); }
 };
 
 

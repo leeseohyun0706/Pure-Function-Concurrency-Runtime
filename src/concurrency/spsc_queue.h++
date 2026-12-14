@@ -4,7 +4,8 @@
 #include <atomic>
 #include <cassert>
 #include <span>
-
+#include <memory>
+#include <optional>
 /*
  * Lock-Free Single-Producer Single-Consumer Queue.
  */

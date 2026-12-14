@@ -1,7 +1,10 @@
 
 # A Concurrency Runtime with DAG Dependancy Management
 
-A work-stealing task runtime that runs a DAG of pure functions on a pool of worker threads.
+The concept of this project is a multithread-concurrent runtime, within compile-time branch, for DAG dependence execution, 
+designed for highly configurable, reproducible computation, and systematic performance experimentation.
+
+
 
 > `study_notes/` contains **personal study notes** that I learn through this project, so it **may not be completed yet** or **may have wrong information**.
 

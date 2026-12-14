@@ -6,16 +6,21 @@
 #include <new>
 #include <span>
 
+#include <spdlog/spdlog.h>
+
+// #include "configuration.h++"
+
 #define FFF_DEFAULT_CACHE_LINE std::hardware_destructive_interference_size
 
 class Task;
 
-class Worker;
 
 template<typename T, size_t Alignment>
 class ChaseLevDeque;
 template<typename T, size_t Alignment>
-class MutexQueue;
+class FixedMutexQueue;
+template<typename T, size_t Alignment>
+class DynamicMutexQueue;
 template<typename T, size_t Alignment>
 class MPMCQueue;
 
@@ -23,11 +28,12 @@ class MPMCQueue;
 using TaskRawPtr = Task*;
 using TaskOwnerPtr = std::unique_ptr<Task>;
 
+
 using WorkerTaskQueue = ChaseLevDeque<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
 using MPMCTaskQueue = MPMCQueue<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
-using MutexTaskQueue = MutexQueue<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
 
-using WorkerOwnerPtr = std::unique_ptr<Worker>;
+using FixedMutexTaskQueue = FixedMutexQueue<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
+using OverflowTaskQueue = DynamicMutexQueue<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
 
 
 // For MutexQueue and MPMCQueue
@@ -40,17 +46,38 @@ concept SchedulerQueueable = requires(QueueT queue, const T& data, T& out, std::
 };
 
 
-struct WorkerExecutionContext;
+template<typename Policy>
+concept Policiable = requires
+{
+  typename Policy::InjectionQueueT;
 
+  { Policy::stealing_mode };
+  { Policy::refill_mode };
+
+  // Whereas these enable options can be controlled by LoggingConfiguration basically given by environment variables,
+  // those constraints remove compile-time codes operating logging, stats, and tracing.
+  { Policy::logging_enable } -> std::same_as<const bool&>;
+  { Policy::stats_enable } -> std::same_as<const bool&>;
+  { Policy::tracing_enable } -> std::same_as<const bool&>;
+};
+
+
+using Logger = class spdlog::logger;
+
+
+template<Policiable Policy>
+class Worker;
+
+template<typename Policy>
+class Scheduler;
+template<typename Policy>
+class SchedulerPolicy;
+
+struct WorkerExecutionContext;
 class WorkerSignal;
 class SchedulerStats;
 
-
-enum class StealingMode {
-  Disabled,
-  Single,
-  Bulk
-};
-
+template<typename Policy>
+using WorkerOwnerPtr = std::unique_ptr<Worker<Policy>>;
 
 #endif //CONCAL_ALIASES_H

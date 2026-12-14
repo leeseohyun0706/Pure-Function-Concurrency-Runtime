@@ -10,15 +10,14 @@
 #include "stats.h++"
 #include "func_registry.h++"
 
-class Scheduler;
-
+template<Policiable Policy = PolicyConfiguration>
 class Runtime {
 private:
 
     RuntimeConfiguration _runtimeConfig;
 
     LoggingContext _loggingContext;
-    std::unique_ptr<Scheduler> _scheduler;
+    std::unique_ptr<Scheduler<Policy>> _scheduler;
     IdGenerator<FuncId> _funcIdGenerator;
     IdGenerator<TaskId> _taskIdGenerator;
 
@@ -48,10 +47,11 @@ private:
 public:
 
     explicit Runtime(const RuntimeConfiguration& config = RuntimeConfiguration::load_from_env());
+    ~Runtime();
 
     void start();
-
     void shutdown(); ///> shutdown() should be called before a Runtime deconstruct.
+
 
     template<typename F>
     auto func_register(F&& fn) {
@@ -60,7 +60,6 @@ public:
 
         return _funcRegistry.add<Signature>(_funcIdGenerator.next(), std::forward<F>(fn));
     }
-
 
     template<typename R, typename... Args1, typename... Args2>
     auto invoke(const PureFunc<R(Args1...)>& fn, Args2&&... args) {
@@ -73,13 +72,14 @@ public:
         // Add dependency for Child Task indicating reference input.
         task->attach_dependencies(args...);
 
+        // Move ownership to raw.
         TaskRawPtr raw = task.release();
 
         seal(*raw);
+
         return output;
     }
 
-    ~Runtime();
 
     void exportTrace(std::ostream& os);
 
@@ -104,5 +104,6 @@ namespace util {
     }
 }
 
+#include "../../src/runtime/runtime.tpp"
 
 #endif //CONCAL_RUNTIME_H

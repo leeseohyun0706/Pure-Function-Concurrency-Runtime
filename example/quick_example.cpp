@@ -31,7 +31,7 @@ int main() {
 
     auto e = runtime.invoke(pure_add, c, d); // ((3 ^ 2) ^ 2 ) + ((3 ^ 2) + (4 ^ 2))
 
-    std::cout << "result = " << *e.wait_and_get() << std::endl; // result = 106
+    std::cout << "result = " << *e << std::endl; // result = 106
     std::cout << "expected = " << ((3 * 3) * (3 * 3)) + ((3 * 3) + (4 * 4)) << std::endl; // expected = 106
 
 

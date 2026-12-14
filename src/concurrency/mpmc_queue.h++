@@ -31,7 +31,7 @@ public:
 
 	~MPMCQueue() = default;
 
-	bool try_push(T const& data)
+	bool try_push(T const& data) noexcept
 	{
 		auto pos = _tail.load(std::memory_order_relaxed);
 
@@ -57,7 +57,7 @@ public:
 
 	}
 
-	bool try_pop(T& data)
+	bool try_pop(T& data) noexcept
 	{
 		auto pos = _head.load(std::memory_order_relaxed);
 
@@ -83,7 +83,7 @@ public:
 	}
 
 
-	size_t pop_bulk(std::span<T> output) {
+	size_t pop_bulk(std::span<T> output) noexcept {
 
 		if (output.empty()) return 0;
 

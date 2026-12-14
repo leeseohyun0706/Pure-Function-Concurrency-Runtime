@@ -6,6 +6,7 @@
 #include "pure/runtime.h++"
 #include "workloads/dag_builder.h++"
 
+
 TEST_P(RuntimeMatrixFixture, TaskIndependency) {
     const auto n = GetParam().task_count;
 
@@ -93,6 +94,15 @@ TEST_F(RuntimeFixture, Granuly) {
     }
 }
 
+TEST_F(RuntimeFixture, NoArgumentFunction) {
+    auto non_args = runtime.func_register([]() {
+        return 800;
+    });
+    runtime.start();
+    auto res = runtime.invoke(non_args);
+    EXPECT_EQ(*res.wait_and_get(), 800);
+}
+
 TEST_F(DoubleFixture, MonteCarloReduction) {
 
     constexpr long long N = 10'000;
@@ -134,12 +144,12 @@ INSTANTIATE_TEST_SUITE_P(
   Configuration,
   RuntimeMatrixFixture,
   ::testing::Values(
-   RuntimeTestCase{1, 1000, false, 1},
-   RuntimeTestCase{2, 1000, true, 1},
-   RuntimeTestCase{4, 1000, true, 8},
-   RuntimeTestCase{8, 1000, true, 8},
-   RuntimeTestCase{4, 1000, false, 8},
-   RuntimeTestCase{4, 1000, true, 32}
+   RuntimeTestCase{1, 1000, StealingMode::Disabled, 1},
+   RuntimeTestCase{2, 1000, StealingMode::Bulk, 1},
+   RuntimeTestCase{4, 1000, StealingMode::Single, 8},
+   RuntimeTestCase{8, 1000, StealingMode::Bulk, 8},
+   RuntimeTestCase{4, 1000, StealingMode::Disabled, 8},
+   RuntimeTestCase{4, 1000, StealingMode::Bulk, 32}
   )
 );
 

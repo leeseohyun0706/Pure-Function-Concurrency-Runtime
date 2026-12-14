@@ -31,6 +31,7 @@ struct EdgeNode {
  *
  * @details
  * Supports concurrent successor registration and a closure operation.
+ * Supposes that a task T has dependency with its given two other tasks, T has a successor list containing other two tasks.
  *
  * Once closed, the list rejects further registrations,
  * allowing callers to recognize dependencies whose predecessors have already completed.
@@ -59,11 +60,11 @@ private:
     static EdgeNode* closed() noexcept { return &_closed; }
 
 public:
-    SuccessorList() = default;
-    SuccessorList(const SuccessorList&) = delete;
-    SuccessorList& operator=(const SuccessorList&) = delete;
+    SuccessorList() noexcept = default;
+    SuccessorList(const SuccessorList&) noexcept = delete;
+    SuccessorList& operator=(const SuccessorList&) noexcept = delete;
 
-    bool try_attach(EdgeNode& node) {
+    bool try_attach(EdgeNode& node) noexcept {
         auto* head = _head.load(std::memory_order_acquire);
 
         while (head != closed()) {
@@ -75,8 +76,9 @@ public:
         return false;
     }
 
+    /// An argument type Visitor&& should be noexcept.
     template<typename Visitor> requires std::is_invocable_v<Visitor&, Task&>
-    bool close_and_visit(Visitor&& visit) {
+    bool close_and_visit(Visitor&& visit) noexcept {
 
         auto *node = _head.exchange(closed(), std::memory_order_acq_rel);
 

@@ -7,9 +7,9 @@
 namespace test::dag {
 
     // Get reduced one output ref
-    template<typename T, typename F>
+    template<typename T, typename F, typename Policy>
     OutputRef<T> reduce(
-        Runtime& runtime,
+        Runtime<Policy>& runtime,
         const F& operation,
         std::vector<OutputRef<T>> inputs
     ) {

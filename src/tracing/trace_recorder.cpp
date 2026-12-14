@@ -21,17 +21,17 @@ std::string to_string(TraceEventKind kind) {
     return eventNames.at(static_cast<TraceEventKind>(kind));
 }
 
-void TraceRecorder::instant(TraceEventKind kind, TaskId taskId, uint64_t value) {
+void TraceRecorder::instant(TraceEventKind kind, TaskId taskId, uint64_t value) noexcept {
     if (!enabled()) return;
     emit(TraceEventShape::Instant, kind, taskId, nowNs(), 0, value);
 }
 
-void TraceRecorder::span(TraceEventKind kind, TaskId taskId, uint64_t startNs, uint64_t endNs, uint64_t value) {
+void TraceRecorder::span(TraceEventKind kind, TaskId taskId, uint64_t startNs, uint64_t endNs, uint64_t value) noexcept {
     if (!enabled()) return;
     emit(TraceEventShape::Span, kind, taskId, startNs, endNs - startNs, value);
 }
 
-void TraceRecorder::counter(TraceEventKind kind, uint64_t value) {
+void TraceRecorder::counter(TraceEventKind kind, uint64_t value) noexcept {
     if (!enabled()) return;
     emit(TraceEventShape::Counter, kind, {0}, nowNs(), 0, value);
 }

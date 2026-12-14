@@ -1,21 +1,33 @@
+#pragma once
+
+
 #include "schedulerpolicy.h++"
+#include "execution_context.h++"
 #include "runtime/worker.h++"
 #include <pure/logging/logger.h++>
-#include "scheduler.h++"
+#include "pure/defines.h++"
 
-constexpr size_t MAX_BATCH_SIZE = 64;
+static constexpr size_t MAX_BATCH_SIZE = 64;
 
-SchedulerPolicy::SchedulerPolicy(std::vector<WorkerOwnerPtr>& _workers, SchedulerConfiguration& config, WorkerExecutionContext& context, spdlog::logger& logger)
+template<typename Policy>
+SchedulerPolicy<Policy>::SchedulerPolicy(
+    std::vector<WorkerOwnerPtr<Policy>>& _workers,
+    SchedulerConfiguration& config,
+    WorkerExecutionContext& context,
+    spdlog::logger& logger
+    ) noexcept
     : _config(config), _workers(_workers), _spdlogger(logger), _context(context)
 {
 }
 
 
+template<typename Policy>
+size_t SchedulerPolicy<Policy>::batch_steal_from_worker(
+    TaskRawPtr& out,
+    WorkerTaskQueue& thief,
+    WorkerTaskQueue &victim
+    ) {
 
-size_t SchedulerPolicy::batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue& thief, WorkerTaskQueue &victim) {
-
-    assert(_config.work_stealing);
-    assert(_config.bulk_stealing);
     assert(_config.bulk_stealing_batch_size >= 1);
     assert(_config.bulk_stealing_batch_size <= MAX_BATCH_SIZE);
 
@@ -36,13 +48,9 @@ size_t SchedulerPolicy::batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue
     return count; // including a first element
 }
 
-
-template<StealingMode stealing_mode>
-size_t SchedulerPolicy::try_steal_from_workers(TaskRawPtr& out, Worker& thief) {
+template<typename Policy>
+size_t SchedulerPolicy<Policy>::try_steal_from_workers(TaskRawPtr& out, Worker<Policy>& thief) {
     // TODO : Create other work-stealing logics (Currently, searching all workers)
-
-    if constexpr (stealing_mode == StealingMode::Disabled)
-        return 0;
 
     const size_t n = _workers.size();
     const size_t start = thief.workerId()._value; // Start with current index
@@ -56,8 +64,9 @@ size_t SchedulerPolicy::try_steal_from_workers(TaskRawPtr& out, Worker& thief) {
         auto& victim = *_workers[(start + i) % n];
         if (&victim == &thief) continue;
 
-        if constexpr (stealing_mode == StealingMode::Bulk) {
-            if (const auto count = batch_steal_from_worker(out, thief.get_deque(), victim.get_deque()); count > 0) return count;
+        if constexpr (Policy::stealing_mode == StealingMode::Bulk) {
+            if (const auto count = batch_steal_from_worker(out, thief.get_deque(), victim.get_deque()); count > 0)
+                return count;
         } else {
             if (victim.try_steal(out)) return 1;
         }
@@ -66,9 +75,10 @@ size_t SchedulerPolicy::try_steal_from_workers(TaskRawPtr& out, Worker& thief) {
     return 0;
 }
 
-size_t SchedulerPolicy::refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque) {
+template<typename Policy>
+size_t SchedulerPolicy<Policy>::refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque) {
 
-    if (_config.bulk_transfer) {
+    if constexpr (Policy::refill_mode == RefillMode::Bulk) {
         assert(_config.global_queue_batch_size >= 1);
         assert(_config.global_queue_batch_size <= MAX_BATCH_SIZE);
 
@@ -88,15 +98,14 @@ size_t SchedulerPolicy::refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _de
         if (count > 1) _context.signal.notify_one();
 
         return count;
+    }else {
+        if (!_injectionQueue.try_pop(out)) return 0;
+        return 1;
     }
-
-    if (!_injectionQueue.try_pop(out)) return 0;
-
-    return 1;
 }
 
-
-bool SchedulerPolicy::try_find_task(TaskRawPtr& out, WorkerTaskQueue& _deque) {
+template<typename Policy>
+bool SchedulerPolicy<Policy>::try_find_task(TaskRawPtr& out, WorkerTaskQueue& _deque) {
     // First, try to pop from local thread deque.
     if (_deque.try_pop(out)) {
         return true;
@@ -107,37 +116,29 @@ bool SchedulerPolicy::try_find_task(TaskRawPtr& out, WorkerTaskQueue& _deque) {
     return false;
 }
 
-
-void SchedulerPolicy::inject(Task *task) {
+template<typename Policy>
+void SchedulerPolicy<Policy>::inject(TaskRawPtr task) {
     if (!_injectionQueue.try_push(task)) {
-        FFF_LOG_ERROR(_spdlogger, "global injection queue is full; task {} was not enqueued.", task->taskId());
-        throw std::runtime_error("global injection queue is full");
+        if constexpr (Policy::logging_enable)
+            FFF_LOG_ERROR(_spdlogger, "global injection queue is full; task {} was not enqueued (enable 'overflow_enable' on template arguments).", task->taskId());
+        std::terminate();
     }
     _context.signal.notify_one();
 }
 
-void SchedulerPolicy::enqueue_ready(Task *task) {
-    if (auto*w = current_worker(); w &&  w->belongs_to(*this)) {
+template<typename Policy>
+void SchedulerPolicy<Policy>::enqueue_ready(TaskRawPtr task) {
+    if (auto* w = current_worker<Policy>(); w &&  w->belongs_to(*this)) {
         w->submit(task);
     }
     else inject(task);
 
-    _context.stats.submitted();
+    if constexpr (Policy::stats_enable)
+        _context.stats.submitted();
 }
 
-spdlog::logger& SchedulerPolicy::spdlog_for_caller() {
-    if (auto* w = current_worker(); w && w->belongs_to(*this)) return w->spdlogger();
+template<typename Policy>
+Logger& SchedulerPolicy<Policy>::spdlog_for_caller() {
+    if (auto* w = current_worker<Policy>(); w && w->belongs_to(*this)) return w->logger();
     return _spdlogger;
 }
-
-template size_t
-SchedulerPolicy::try_steal_from_workers<StealingMode::Single>(
-    TaskRawPtr&,
-    Worker&
-);
-
-template size_t
-SchedulerPolicy::try_steal_from_workers<StealingMode::Bulk>(
-    TaskRawPtr&,
-    Worker&
-);

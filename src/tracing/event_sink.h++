@@ -16,7 +16,7 @@ public:
     explicit FixedAppendOnlyBuffer(size_t capacity = 1024)
     : _buffer(std::make_unique<T[]>(capacity)), _capacity(capacity) {}
 
-    bool push(const T& data) {
+    bool push(const T& data) noexcept {
         if (_size >= _capacity) return false;
 
         _buffer[_size] = data;
@@ -24,7 +24,7 @@ public:
         return true;
     }
 
-    const T* data() const { return &_buffer[0]; }
+    const T* data() const noexcept { return &_buffer[0]; }
 };
 /*
  * Use this buffer for each worker to store events without mutex lock because it's local-thread list.
@@ -51,14 +51,14 @@ public:
     explicit EventSink(size_t capacity = 1024)
     : _buffer(capacity) {}
 
-    void record(const T& event) {
+    void record(const T& event) noexcept {
         if (!_buffer.push(event)) ++_dropped;
         else ++_count;
     }
 
-    std::span<const T> events() const { return {_buffer.data(), _count}; }
-    size_t dropped() const { return _dropped; }
-    size_t count() const { return _count; }
+    std::span<const T> events() const noexcept { return {_buffer.data(), _count}; }
+    [[nodiscard]] size_t dropped() const noexcept { return _dropped; }
+    [[nodiscard]] size_t count() const noexcept { return _count; }
 
 };
 #endif //CONCAL_EVENT_SINK_H

@@ -1,12 +1,12 @@
-#include "pure/task.h++"
-
-#include "scheduler.h++"
-#include "pure/logging/logger.h++"
+#pragma once
+#include <pure/task.h++>
+#include <pure/defines.h++>
+#include <pure/logging/logger.h++>
 
 // Set task as complete
-void Task::complete(SchedulerPolicy &scheduler)  {
+void Task::complete(auto& scheduler)  {
     successors().close_and_visit(
-      [&scheduler] (Task& child) {
+      [&scheduler] (Task& child) noexcept {
             child.resolve_dependency(scheduler);
       }
     );
@@ -14,7 +14,7 @@ void Task::complete(SchedulerPolicy &scheduler)  {
 
 // Parent is a targeted input dependency that needs to connect with node.
 // Thus, depends_on() connects parent's successor with node
-void Task::depends_on(SuccessorList &successors, EdgeNode &node) {
+inline void Task::depends_on(SuccessorList &successors, EdgeNode &node) {
 
     node.child = this;
 
@@ -27,16 +27,19 @@ void Task::depends_on(SuccessorList &successors, EdgeNode &node) {
     }
 }
 
-bool Task::seal(SchedulerPolicy &scheduler) {
+template<typename Policy>
+bool Task::seal(SchedulerPolicy<Policy>& scheduler) {
     resolve_dependency(scheduler);
     return true;
 }
 
-void Task::resolve_dependency(SchedulerPolicy &scheduler) {
+template<typename Policy>
+void Task::resolve_dependency(SchedulerPolicy<Policy>& scheduler) {
     const auto previous = _pending.fetch_sub(1, std::memory_order_acq_rel);
 
     if (previous == 0) {
-        FFF_LOG_CRITICAL(scheduler.spdlogger(), "task-dependency underflow: taskId={}", _taskId);
+        if constexpr (Policy::logging_enable)
+            FFF_LOG_CRITICAL(scheduler.spdlogger(), "task-dependency underflow: taskId={}", _taskId);
         std::terminate();
     }
     // If there is no dependency at the time (also, the early-completed task), make ready itself to the scheduler.

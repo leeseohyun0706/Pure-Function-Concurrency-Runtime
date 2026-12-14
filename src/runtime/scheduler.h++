@@ -14,19 +14,24 @@ class LoggingContext;
 /*
  * Scheduler distributes tasks through worker threads.
  */
+template<typename Policy>
 class Scheduler {
 private:
 
-    SchedulerConfiguration& _config;
     size_t _schedulerId{0};
 
-    spdlog::logger& _logger;
-
     WorkerExecutionContext _executionContext;
-    std::vector<WorkerOwnerPtr> _workers;
-    SchedulerPolicy _policy;
+
     IdGenerator<WorkerId> _workerIdGenerator;
+    std::vector<WorkerOwnerPtr<Policy>> _workers;
+
+
+    SchedulerConfiguration& _config;
     LoggingContext &_loggingContext;
+
+    Logger& _logger;
+
+    SchedulerPolicy<Policy> _policy;
 
     void stop_request() ;
     void join_worker() const;
@@ -35,12 +40,14 @@ public:
 
     explicit Scheduler(LoggingContext& loggingContext, SchedulerConfiguration& config, TracingConfiguration& tracing);
     ~Scheduler();
+
     void start();
     void shutdown();
-    auto& getPolicy() { return _policy; }
+    
+    auto& getPolicy() noexcept { return _policy; }
     void exportTrace(std::ostream& out);
 
-    void seal(Task* task);
+    void seal(TaskRawPtr task);
     void admit() { _executionContext.control.admit(); }
 
 
@@ -48,6 +55,6 @@ public:
 
 };
 
-
+#include "scheduler.tpp"
 
 #endif //CONCAL_SCHEDULER_H

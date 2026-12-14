@@ -18,29 +18,22 @@ private:
 public:
 
     void admit() {
-        // if (_state.load(std::memory_order_acquire) != SchedulerState::Running)
-        //     return;
         _outstanding.fetch_add(1, std::memory_order_release);
         auto s = _state.load();
 
         if (s != SchedulerState::Running) {
             retire();
-            throw std::runtime_error("Scheduler is not running");
+            // throw std::runtime_error("Scheduler is not running");
+            std::terminate();
         }
     }
 
-    void retire() {
+    void retire() noexcept {
         if (_outstanding.fetch_sub(1, std::memory_order_release) == 1)
             _outstanding.notify_all();
     }
 
-    void wait_until_drained() {
-
-        auto expected = SchedulerState::Running;
-
-        if (!_state.compare_exchange_strong(expected, SchedulerState::Draining, std::memory_order_seq_cst))
-            return;
-
+    void wait_all() const noexcept {
         auto n = _outstanding.load(std::memory_order_acquire);
 
         while (n != 0) {
@@ -49,12 +42,22 @@ public:
         }
     }
 
-    SchedulerState state() const { return _state.load(std::memory_order_acquire); }
+    void wait_until_drained() noexcept {
 
-    void mark_started() { _state.store(SchedulerState::Running, std::memory_order_release); }
-    void mark_stopped() { _state.store(SchedulerState::Stopped, std::memory_order_release); }
+        auto expected = SchedulerState::Running;
 
-    uint64_t outstanding() const { return _outstanding.load(std::memory_order_relaxed); }
+        if (!_state.compare_exchange_strong(expected, SchedulerState::Draining, std::memory_order_seq_cst))
+            return;
+
+        wait_all();
+    }
+
+    SchedulerState state() const noexcept { return _state.load(std::memory_order_acquire); }
+
+    void mark_started() noexcept { _state.store(SchedulerState::Running, std::memory_order_release); }
+    void mark_stopped() noexcept { _state.store(SchedulerState::Stopped, std::memory_order_release); }
+
+    uint64_t outstanding() const noexcept { return _outstanding.load(std::memory_order_relaxed); }
 };
 
 #endif //CONCAL_SCHEDULER_CONTROL_H

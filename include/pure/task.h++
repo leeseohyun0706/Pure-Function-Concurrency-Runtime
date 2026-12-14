@@ -8,6 +8,7 @@
 #include "pure/input.h++"
 #include "func.h++"
 #include "id.h++"
+#include "aliases.h++"
 #include <pure/detail/successor_list.h++>
 #include <utility>
 
@@ -83,37 +84,25 @@ protected:
     std::atomic<uint32_t> _pending{1};
     std::atomic<TaskState> _state{TaskState::Ready};
 
-
-#ifdef FFF_SHARED_TASK_OWNERSHIP
-    std::shared_ptr<Task> _keepAlive; // The ownership of task is owned by itself and managed by pin() and unpin().
-#endif
-
 public:
 
     explicit Task(const TaskId taskId) : _taskId(taskId) {}
 
-    virtual SuccessorList& successors() = 0;
+    virtual SuccessorList& successors() noexcept = 0;
     virtual ~Task() = default;
     virtual ExecResult execute() = 0; // Execute the task function and return its value or error.
 
-#ifdef FFF_SHARED_TASK_OWNERSHIP
-    // By using pin() and unpin(), this task owns itself so that it maintains its ownership until call unpin().
-    void pin(std::shared_ptr<Task> self) {
-        // Instead of using shared_from_this(), directly receive self object from Runtime.
-        // It moves the ownership of self into the member '_keepAlive'.
-        _keepAlive = std::move(self);
-    }
-    std::shared_ptr<Task> unpin() { return std::move(_keepAlive); }
-#endif
 
-    void complete(class SchedulerPolicy& scheduler);
+    void complete(auto& scheduler);
 
     void depends_on(SuccessorList& successors, EdgeNode& node);
     TaskId taskId() const { return _taskId; }
 
-    bool seal(SchedulerPolicy& scheduler);
+    template<typename Policy>
+    bool seal(SchedulerPolicy<Policy>& scheduler);
 
-    void resolve_dependency(SchedulerPolicy& scheduler);
+    template<typename Policy>
+    void resolve_dependency(SchedulerPolicy<Policy>& scheduler);
 
 };
 
@@ -167,9 +156,9 @@ protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTE
 
     template<typename T>
     void attach_dependency(const OutputRef<T>& ref, size_t& index) {
-        // depends_on(ref.get_task(), _edges[index++]);
         depends_on(ref.slot()->successors(), _edges[index++]);
     }
+
 public:
 
     template<typename ... Inputs>
@@ -198,8 +187,6 @@ public:
     {}
 
     ExecResult execute() override {
-        ExecResult result;
-
         auto &inputs = _inputs.value();
         auto state = _state.load(std::memory_order_acquire);
 
@@ -210,30 +197,34 @@ public:
             // If arguments have any errors, the task will be skipped.
             return finish_error(ExecResult::Status::Skipped, error);
         }
+
+        ExecResult result;
+
         try {
             R output = std::apply(
-                [this](const auto&... input) {
-                    return _function.invoke(input.resolve()...);
-                },
-                _inputs.value()
-            );
-
+                    [this](const auto&... input) {
+                        return _function.invoke(input.resolve()...);
+                    },
+                    inputs
+                );
             _outputs->publish(std::move(output));
-            _state.store(TaskState::Completed, std::memory_order_release);
-            return result;
         }
         catch (...) {
             // If an exception is detected in a task, it will be failed.
             return finish_error(ExecResult::Status::Failed, std::current_exception());
         }
+
+        _state.store(TaskState::Completed, std::memory_order_release);
+        return result;
     }
 
-    TaskState state() const {
+    TaskState state() const noexcept {
         return _state.load(std::memory_order_acquire);
     }
 
-    SuccessorList& successors() override { return _outputs->successors(); }
+    SuccessorList& successors() noexcept override { return _outputs->successors(); }
 };
 
+#include "detail/task.tpp"
 
 #endif //CONCAL_TASK_H

@@ -27,7 +27,7 @@ private:
         uint64_t timestamp,
         uint64_t duration = 0,
         uint64_t value = 0
-    ) {
+    ) noexcept {
         _sink.record(TraceEvent{
             ._ts = timestamp,
             ._dur = duration,
@@ -49,17 +49,14 @@ public:
         )
     : _sink(sink), _origin(origin), _workerId(workerId), _config(config) {}
 
-    uint64_t nowNs() const {
+    [[nodiscard]] uint64_t nowNs() const {
         return static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - _origin).count());
     }
 
-    void instant(
-        TraceEventKind kind,
-        TaskId taskId = {0},
-        uint64_t value = 0);
-    void span(TraceEventKind kind, TaskId taskId, uint64_t startNs, uint64_t endNs, uint64_t value = 0);
-    void counter(TraceEventKind kind, uint64_t value);
+    void instant(TraceEventKind kind, TaskId taskId = {0}, uint64_t value = 0) noexcept;
+    void span(TraceEventKind kind, TaskId taskId, uint64_t startNs, uint64_t endNs, uint64_t value = 0) noexcept;
+    void counter(TraceEventKind kind, uint64_t value) noexcept;
 
     [[nodiscard]] bool enabled() const noexcept { return _config.enable; }
 };

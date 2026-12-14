@@ -15,20 +15,20 @@ class alignas(128) SchedulerStats {
 
     using Snapshot = SchedulerStatsSnapshot;
 
-    void submitted() {
+    void submitted() noexcept {
         _submitted.fetch_add(1, std::memory_order_relaxed);
     }
-    void completed() {
+    void completed() noexcept {
         _completed.fetch_add(1, std::memory_order_relaxed);
     }
-    void failed() {
+    void failed() noexcept {
         _failed.fetch_add(1, std::memory_order_relaxed);
     }
-    void skipped() {
+    void skipped() noexcept {
         _skipped.fetch_add(1, std::memory_order_relaxed);
     }
 
-    Snapshot snapshot() const {
+    Snapshot snapshot() const noexcept {
         return Snapshot{
             _submitted.load(std::memory_order_relaxed),
             _completed.load(std::memory_order_relaxed),
