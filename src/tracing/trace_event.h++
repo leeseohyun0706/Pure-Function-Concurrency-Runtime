@@ -43,7 +43,7 @@ struct TraceEvent {
     WorkerId _workerId;
     TaskId _taskId;
 
-    uint64_t _value{}; // For only mvp (Basic value storage as pointer size)
+    uint64_t _value{};
 
 };
 

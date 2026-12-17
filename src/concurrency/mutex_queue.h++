@@ -15,7 +15,8 @@ private:
     size_t _front;
     size_t _rear;
     size_t _size;
-    size_t _mask;
+
+    constexpr size_t mask() const noexcept { return _capacity - 1; }
 
 
     T front() const noexcept {
@@ -24,7 +25,12 @@ private:
 
 public:
 
-    explicit CircularQueue(const size_t capacity = 1024) : _buffer(std::make_unique<T[]>(capacity)), _capacity(capacity), _front(0), _rear(-1), _size(0), _mask(capacity - 1) {
+    explicit CircularQueue(const size_t capacity = 1024)
+    : _buffer(std::make_unique<T[]>(capacity)),
+    _capacity(capacity),
+    _front(0),
+    _rear(-1),
+    _size(0) {
         assert((_capacity >= 2) && ((_capacity & (_capacity - 1)) == 0));
     }
 
@@ -41,7 +47,7 @@ public:
             return false;
         }
         out = std::move(front());
-        _front = (_front + 1) & _mask;
+        _front = (_front + 1) & mask();
         _size--;
         return true;
     }
@@ -50,7 +56,7 @@ public:
         if (full()) {
             return false;
         }
-        _rear = (_rear + 1) & _mask;
+        _rear = (_rear + 1) & mask();
         _buffer[_rear] = data;
         _size++;
         return true;
@@ -114,9 +120,8 @@ public:
         }
 
         out = std::move(_queue.front());
-        std::queue<T> qu;
-
         _queue.pop();
+
         return true;
     }
 
@@ -135,7 +140,6 @@ public:
 
 private:
     mutable std::mutex _mutex;
-
     alignas(Alignment) std::queue<T> _queue;
 };
 

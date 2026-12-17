@@ -68,9 +68,9 @@ using Logger = class spdlog::logger;
 template<Policiable Policy>
 class Worker;
 
-template<typename Policy>
+template<Policiable Policy>
 class Scheduler;
-template<typename Policy>
+template<Policiable Policy>
 class SchedulerPolicy;
 
 struct WorkerExecutionContext;

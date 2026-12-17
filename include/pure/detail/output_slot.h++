@@ -7,23 +7,7 @@
 #include <atomic>
 #include <optional>
 #include "successor_list.h++"
-
-/**
- * @brief Represent an output state of result availability.
- *
- * @details
- *
- * Empty: the output has not been received any signal.
- * Ready: the output is ready for accessing its value.
- * Failed: the output occurred an unexpected error.
- *
- */
-enum class ResultState {
-    Empty,
-    Ready,
-    Failed
-};
-
+#include "wait_context.h++"
 
 template<typename T>
 class OutputSlot {
@@ -53,11 +37,19 @@ public:
         publish_state(ResultState::Ready);
     }
 
-    void wait() const noexcept {
+    void wait() const {
+        if (state() != ResultState::Empty) [[likely]] { return; }
+
+        // Cooperative waiting
+        if (auto* ctx = tls_wait_context) {
+            ctx->help(ctx->worker, _state);
+            return;
+        }
+
         _state.wait(ResultState::Empty, std::memory_order_acquire);
     }
 
-    // read_ready() returns instant slot value or throw error if state is not ready or contains error
+    /// returns instant slot value or throw error if state is not ready or contains error
     const T& read_ready() const {
         switch (state()) {
             case ResultState::Ready:
@@ -70,7 +62,7 @@ public:
         throw std::logic_error("Invalid result state");
     }
 
-    // assume_ready() returns instant slot value or terminate if state is not ready
+    /// returns instant slot value or terminate if state is not ready
     const T& assume_ready() const noexcept {
         if (state() != ResultState::Ready) [[unlikely]] {
             std::terminate();
@@ -78,7 +70,7 @@ public:
         return *_slot;
     }
 
-    // Set the exception pointer from the given argument
+    /// sets the exception pointer from the given argument
     void fail(std::exception_ptr e) noexcept {
         if (state() != ResultState::Empty) return;
 
@@ -86,8 +78,9 @@ public:
         publish_state(ResultState::Failed);
     }
 
-
+    /// returns a boolean value whether its state is failed
     bool failed() const noexcept { return _state.load(std::memory_order_acquire) == ResultState::Failed; }
+
     std::exception_ptr error() const noexcept { return failed() ? _error : nullptr; }
 
     const T& get() const {

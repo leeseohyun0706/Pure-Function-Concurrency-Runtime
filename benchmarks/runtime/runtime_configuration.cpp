@@ -33,9 +33,11 @@ static void BM_RuntimeWideBusyWorkInOneDim (
     const auto task_count = state.range(0);
     const auto complexity = state.range(1);
     const auto workers = state.range(2);
+    const auto spins = state.range(3);
 
     RuntimeConfiguration config = RuntimeConfiguration::load_from_env();
     config.scheduler.worker_size = workers;
+    config.scheduler.worker.spin_before_park = spins;
 
     Runtime<Policy> runtime{config};
 
@@ -52,7 +54,7 @@ static void BM_RuntimeWideBusyWorkInOneDim (
         }
 
         for (auto& output : outputs) {
-            auto inner = *output.wait_and_get();
+            auto inner = *output;
             benchmark::DoNotOptimize(inner);
         }
     }
@@ -83,59 +85,62 @@ struct YieldMPMCInjectionConfiguration : MPMCInjectionConfiguration {
     static constexpr auto idle_strategy = IdleStrategy::Yield;
 };
 
+struct SpinThenParkMPMCInjectionConfiguration : MPMCInjectionConfiguration {
+    static constexpr auto idle_strategy = IdleStrategy::SpinThenPark;
+};
+
 struct NoStealingMPMCInjectionConfiguration : MPMCInjectionConfiguration {
     static constexpr auto stealing_mode = StealingMode::Disabled;
 };
 
+#define kArgNames {"tasks", "complexity", "workers", "spins"}
 
 BENCHMARK(BM_RuntimeWideBusyWorkInOneDim<MutexInjectionConfiguration>)
     ->ArgsProduct( {
     {100000},
     {8, 128, 1024},
-    {1, 2, 4, 8}
+    {1, 2, 4, 8},
+    {0}
     })
-    ->ArgNames( {
-    "tasks",
-    "complexity",
-    "workers"
-    })
+    ->ArgNames(kArgNames)
     ->UseRealTime();
 
 BENCHMARK(BM_RuntimeWideBusyWorkInOneDim<MPMCInjectionConfiguration>)
     ->ArgsProduct( {
     {100000},
     {8, 128, 1024},
-    {1, 2, 4, 8}
+    {1, 2, 4, 8},
+    {0}
     })
-    ->ArgNames( {
-    "tasks",
-    "complexity",
-    "workers"
-    })
+    ->ArgNames(kArgNames)
     ->UseRealTime();
 
 BENCHMARK(BM_RuntimeWideBusyWorkInOneDim<NoStealingMPMCInjectionConfiguration>)
     ->ArgsProduct( {
     {100000},
     {8, 128, 1024},
-    {1, 2, 4, 8}
+    {1, 2, 4, 8},
+    {0}
     })
-    ->ArgNames( {
-    "tasks",
-    "complexity",
-    "workers"
-    })
+    ->ArgNames(kArgNames)
 ->UseRealTime();
 
 BENCHMARK(BM_RuntimeWideBusyWorkInOneDim<YieldMPMCInjectionConfiguration>)
     ->ArgsProduct( {
     {100000},
     {8, 128, 1024},
-    {1, 2, 4, 8}
+    {1, 2, 4, 8},
+    {0}
     })
-    ->ArgNames( {
-    "tasks",
-    "complexity",
-    "workers"
+    ->ArgNames( kArgNames)
+    ->UseRealTime();
+
+BENCHMARK(BM_RuntimeWideBusyWorkInOneDim<SpinThenParkMPMCInjectionConfiguration>)
+    ->ArgsProduct( {
+    {100000},
+    {8, 128, 1024},
+    {1, 2, 4, 8},
+    {8, 64, 256}
     })
+    ->ArgNames( kArgNames)
     ->UseRealTime();

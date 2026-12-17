@@ -9,23 +9,23 @@
 
 static constexpr size_t MAX_BATCH_SIZE = 64;
 
-template<typename Policy>
+template<Policiable Policy>
 SchedulerPolicy<Policy>::SchedulerPolicy(
     std::vector<WorkerOwnerPtr<Policy>>& _workers,
     SchedulerConfiguration& config,
     WorkerExecutionContext& context,
     spdlog::logger& logger
     ) noexcept
-    : _config(config), _workers(_workers), _spdlogger(logger), _context(context)
+    : _config(config), _workers(_workers), _logger(logger), _context(context)
 {
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 size_t SchedulerPolicy<Policy>::batch_steal_from_worker(
     TaskRawPtr& out,
     WorkerTaskQueue& thief,
-    WorkerTaskQueue &victim
+    WorkerTaskQueue& victim
     ) {
 
     assert(_config.bulk_stealing_batch_size >= 1);
@@ -48,7 +48,7 @@ size_t SchedulerPolicy<Policy>::batch_steal_from_worker(
     return count; // including a first element
 }
 
-template<typename Policy>
+template<Policiable Policy>
 size_t SchedulerPolicy<Policy>::try_steal_from_workers(TaskRawPtr& out, Worker<Policy>& thief) {
     // TODO : Create other work-stealing logics (Currently, searching all workers)
 
@@ -75,7 +75,7 @@ size_t SchedulerPolicy<Policy>::try_steal_from_workers(TaskRawPtr& out, Worker<P
     return 0;
 }
 
-template<typename Policy>
+template<Policiable Policy>
 size_t SchedulerPolicy<Policy>::refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque) {
 
     if constexpr (Policy::refill_mode == RefillMode::Bulk) {
@@ -104,7 +104,7 @@ size_t SchedulerPolicy<Policy>::refill_from_global(TaskRawPtr& out, WorkerTaskQu
     }
 }
 
-template<typename Policy>
+template<Policiable Policy>
 bool SchedulerPolicy<Policy>::try_find_task(TaskRawPtr& out, WorkerTaskQueue& _deque) {
     // First, try to pop from local thread deque.
     if (_deque.try_pop(out)) {
@@ -116,29 +116,29 @@ bool SchedulerPolicy<Policy>::try_find_task(TaskRawPtr& out, WorkerTaskQueue& _d
     return false;
 }
 
-template<typename Policy>
+template<Policiable Policy>
 void SchedulerPolicy<Policy>::inject(TaskRawPtr task) {
     if (!_injectionQueue.try_push(task)) {
         if constexpr (Policy::logging_enable)
-            FFF_LOG_ERROR(_spdlogger, "global injection queue is full; task {} was not enqueued (enable 'overflow_enable' on template arguments).", task->taskId());
+            FFF_LOG_ERROR(_logger, "global injection queue is full; task {} was not enqueued (enable 'overflow_enable' on template arguments).", task->taskId());
         std::terminate();
     }
     _context.signal.notify_one();
 }
 
-template<typename Policy>
+template<Policiable Policy>
 void SchedulerPolicy<Policy>::enqueue_ready(TaskRawPtr task) {
-    if (auto* w = current_worker<Policy>(); w &&  w->belongs_to(*this)) {
+    if (auto* w = current_worker<Policy>(); w &&  w->belongs_to(*this))
         w->submit(task);
-    }
-    else inject(task);
+    else
+        inject(task);
 
     if constexpr (Policy::stats_enable)
         _context.stats.submitted();
 }
 
-template<typename Policy>
+template<Policiable Policy>
 Logger& SchedulerPolicy<Policy>::spdlog_for_caller() {
     if (auto* w = current_worker<Policy>(); w && w->belongs_to(*this)) return w->logger();
-    return _spdlogger;
+    return _logger;
 }

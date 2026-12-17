@@ -15,13 +15,18 @@
 #include "pure/configuration.h++"
 
 
+
 enum class WorkerState {
     Running,
     Searching, // For pop from local deque or steal from other worker.
-    Parked, // There is no executable task.
+    Parked,
     Stopped
 };
 
+
+struct DisabledTracing {
+    explicit DisabledTracing(TracingConfiguration&, WorkerId, TraceRecorder::Clock::time_point) noexcept {}
+};
 
 /*
  * Worker executes its tasks included in chase-lev deque on its own thread.
@@ -31,10 +36,9 @@ class Worker {
 private:
 
     WorkerConfiguration _config;
-
-    WorkerId _workerId; // Worker Identity
-    WorkerStats _stats; // Statistics
-    WorkerTaskQueue _deque; // Chase-lev Deque
+    WorkerId _workerId;
+    WorkerStats _stats;
+    WorkerTaskQueue _deque;
 
     std::thread _thread;
     std::atomic<bool> _is_stopped{true}; // Thread Stop
@@ -42,7 +46,7 @@ private:
     SchedulerPolicy<Policy>& _policy;
 
     // Debugging
-    WorkerTrace _tracer;
+    [[no_unique_address]] std::conditional_t<Policy::tracing_enable == true, WorkerTrace, DisabledTracing> _tracer;
     Logger& _logger;
 
     WorkerExecutionContext& _context;
@@ -50,14 +54,19 @@ private:
 
     TaskOwnerPtr find_task();
 
+    friend class SchedulerPolicy<Policy>;
+
+    ///> block the worker thread until wake signal is received
     void park(uint64_t epoch);
 
+    ///> execute a task and make it complete
     void task_run(TaskRawPtr task);
 
+    ///> thread-execution
     void run();
 public:
 
-    WorkerId workerId() const {
+    WorkerId workerId() const noexcept {
         return _workerId;
     }
     
@@ -65,7 +74,7 @@ public:
         WorkerId workerId,
         SchedulerPolicy<Policy>& policy,
         TraceRecorder::Clock::time_point origin,
-        spdlog::logger& logger,
+        Logger& logger,
         const WorkerConfiguration& config,
         TracingConfiguration& tracingConfig,
         WorkerExecutionContext &context
@@ -82,7 +91,7 @@ public:
 
     // Warning: Worker::join() does not mean to wait as long as local deque is not empty; it's thread-join.
     void join();
-    void wake();
+    void wake() noexcept;
     void submit(Task* task);
 
     void start();
@@ -103,12 +112,15 @@ public:
     std::span<const TraceEvent> records() const;
 
 
-    WorkerTaskQueue& get_deque() { // Local Chase-Lev deque
+    WorkerTaskQueue& get_deque() noexcept { // Local Chase-Lev deque
         return _deque;
     }
 
-    Logger& logger() { return _logger; }
-    WorkerStats::Snapshot stats() const { return _stats.snapshot(); }
+    Logger& logger() const noexcept { return _logger; }
+
+    WorkerStats::Snapshot stats() const noexcept { return _stats.snapshot(); }
+
+    void help_until(const std::atomic<ResultState>& ready);
 
     bool belongs_to(const auto& policy) const { return &policy == &_policy; }
 };

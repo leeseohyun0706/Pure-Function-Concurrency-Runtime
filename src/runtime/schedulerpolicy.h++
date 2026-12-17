@@ -59,48 +59,48 @@ public:
     }
 };
 
-template<typename Policy>
+template<Policiable Policy>
 class SchedulerPolicy {
 private:
 
     SchedulerConfiguration& _config;
     std::vector<WorkerOwnerPtr<Policy>>& _workers;
 
-    InjectionQueue<typename Policy::InjectionQueueT> _injectionQueue{64 * 1024};
+    InjectionQueue<typename Policy::InjectionQueueT> _injectionQueue{Policy::injection_queue_capacity};
 
 
-    spdlog::logger& _spdlogger;
+    Logger& _logger;
 
     WorkerExecutionContext& _context;
 
     size_t refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque);
     size_t batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue& thief, WorkerTaskQueue& victim);
+    void inject(TaskRawPtr task);
 
 public:
-
-
 
     explicit SchedulerPolicy(
         std::vector<WorkerOwnerPtr<Policy>>& _workers,
         SchedulerConfiguration& config,
         WorkerExecutionContext& context,
-        spdlog::logger& logger
+        Logger& logger
         ) noexcept;
 
-    // Note that try_pop and try_steal depends on scheduler policy, separated from Scheduler itself (in order to compare and benchmark in the same scheduler).
+
+    ///> try to steal a task or tasks (depending on Policy) from amongst the rest of workers.
     size_t try_steal_from_workers(TaskRawPtr& out, Worker<Policy>& thief);
 
+    ///> first, try pop a task from _deque, if it's possible.
+    ///> otherwise, try to find a task from the global injection queue.
     bool try_find_task(TaskRawPtr& out, WorkerTaskQueue& _deque);
 
-    void inject(TaskRawPtr task);
-
+    ///> enqueue a task into the local deque or the global injection queue.
     void enqueue_ready(TaskRawPtr task);
 
-    // Helper function to get spdlog (if the function is called by global, returns scheduler's spdlogger).
     [[deprecated("recommend to use logger in its member")]]
-    spdlog::logger& spdlog_for_caller();
+    Logger& spdlog_for_caller();
 
-    spdlog::logger& spdlogger() { return _spdlogger; }
+    Logger& logger() const noexcept { return _logger; }
 };
 
 #include "schedulerpolicy.tpp"

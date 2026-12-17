@@ -6,44 +6,17 @@
 #include <unordered_map>
 
 #include "aliases.h++"
-
+#include <pure/detail/policy_configuration.h++>
 template <typename T> std::optional<T> from_string(const std::string_view &str);
-
-
-
-enum class IdleStrategy {
-  Park,         // default
-  SpinThenPark, // spin before park
-  Yield,        // use Thread Yield (For special purposes)
-};
-
-enum class StealingMode {
-  Disabled,
-  Single,
-  Bulk
-};
-
-enum class RefillMode {
-  Single,
-  Bulk
-};
-
 
 struct WorkerConfiguration {
   uint32_t initial_deque_capacity = 32;
-  IdleStrategy idle = IdleStrategy::Park;
-  uint32_t spin_before_park = 0; // Only used for SpinThenPark
+  uint32_t spin_before_park = 16; // Only used for SpinThenPark
 };
 
 // Configuration for Scheduler
 struct SchedulerConfiguration {
 
-  enum class ShutdownMode {
-    Drain, // Wait until all tasks completed.
-    Cancel
-  };
-
-  ShutdownMode shutdown_mode{ShutdownMode::Drain};
 
   uint32_t worker_size = std::max(
       1u, std::thread::hardware_concurrency()); // Thread size in current
@@ -80,19 +53,6 @@ struct LoggingConfiguration {
 };
 
 
-// Compile-time policy-based configuration
-struct PolicyConfiguration {
-  using InjectionQueueT = FixedMutexTaskQueue;
-
-  static constexpr auto idle_strategy = IdleStrategy::Park;
-  static constexpr auto stealing_mode = StealingMode::Bulk;
-  static constexpr auto refill_mode = RefillMode::Bulk;
-
-  static constexpr auto logging_enable = true;
-  static constexpr auto tracing_enable = true;
-  static constexpr auto stats_enable = true;
-};
-
 
 template<> struct envcfg::Binding<LoggingConfiguration> {
   using T = LoggingConfiguration;
@@ -110,7 +70,6 @@ template <> struct envcfg::Binding<WorkerConfiguration> {
 
   static constexpr auto fields = std::make_tuple(
       Field(&T::initial_deque_capacity, "FFF_WORKER_INITIAL_DEQUE_CAPACITY"),
-      Field(&T::idle, "FFF_WORKER_IDLE_STRATEGY"),
       Field(&T::spin_before_park, "FFF_SPIN_BEFORE_PARK"));
 };
 
@@ -118,7 +77,6 @@ template <> struct envcfg::Binding<SchedulerConfiguration> {
   using T = SchedulerConfiguration;
 
   static constexpr auto fields = std::make_tuple(
-      Field(&T::shutdown_mode, "FFF_SCHEDULER_SHUTDOWN_MODE"),
       Field(&T::worker_size, "FFF_WORKER_SIZE"),
       Field(&T::bulk_transfer, "FFF_BULK_TRANSFER_ENABLE"),
       Field(&T::global_queue_batch_size, "FFF_GLOBAL_DEQUE_BATCH_SIZE"));
@@ -165,18 +123,6 @@ from_string(const std::string_view &str) {
                                 : std::optional<LoggingConfiguration::Level>{};
 }
 
-template <>
-inline std::optional<SchedulerConfiguration::ShutdownMode>
-from_string(const std::string_view &str) {
-  static const std::unordered_map<std::string_view,
-                                  SchedulerConfiguration::ShutdownMode>
-      Entries = {{"drain", SchedulerConfiguration::ShutdownMode::Drain},
-                 {"cancel", SchedulerConfiguration::ShutdownMode::Cancel}};
-
-  return Entries.contains(str)
-             ? Entries.at(str)
-             : std::optional<SchedulerConfiguration::ShutdownMode>{};
-}
 
 template <>
 inline std::optional<IdleStrategy>
@@ -246,14 +192,6 @@ template <> struct Parser<LoggingConfiguration::Level> {
     }
   };
 
-template <> struct Parser<SchedulerConfiguration::ShutdownMode> {
-  static SchedulerConfiguration::ShutdownMode parse(std::string_view str) {
-    auto r = from_string<SchedulerConfiguration::ShutdownMode>(str);
-    if (!r)
-      throw std::invalid_argument("Invalid Shutdown Mode");
-    return r.value();
-  }
-};
 
 template <> struct Parser<IdleStrategy> {
   static IdleStrategy parse(std::string_view str) {

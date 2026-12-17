@@ -7,7 +7,9 @@
 
 class alignas(64) WorkerStats {
     private:
+
     // Because editing of WorkerStats is only executed by one worker thread, not need to use atomic.
+
     uint64_t _taskExecuted{0};
 
     uint64_t _stealAttempts{0};
@@ -17,7 +19,8 @@ class alignas(64) WorkerStats {
 
     uint64_t _parkedAttempts{0};
     uint64_t _waitReturns{0};
-    uint64_t _totalExecutionNs{0};
+
+    uint64_t _totalExecutionNs{0}; ///> indicate a time of whole thread running.
 
     public:
     using Snapshot = WorkerStatsSnapshot;

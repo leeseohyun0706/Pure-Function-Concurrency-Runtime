@@ -108,8 +108,9 @@ private:
 
 
 public:
-    explicit ChaseLevDeque(std::size_t capacity = 32) : _ring(new Ring(capacity)) {
-    }
+    explicit ChaseLevDeque(std::size_t capacity = 32)
+    : _ring(new Ring(capacity))
+    {}
 
     ChaseLevDeque(const ChaseLevDeque&) = delete;
     ChaseLevDeque& operator=(const ChaseLevDeque&) = delete;
@@ -123,8 +124,6 @@ public:
         auto b = _bottom.load(std::memory_order_relaxed);
         auto t = _top.load(std::memory_order_acquire);
         auto* ring = _ring.load(std::memory_order_relaxed);
-
-        if (b >= std::numeric_limits<std::int64_t>::max() - 1) throw std::overflow_error("Index limit exceeded");
 
         // Deque Full
         if (b - t >= static_cast<std::int64_t>(ring->capacity())) {

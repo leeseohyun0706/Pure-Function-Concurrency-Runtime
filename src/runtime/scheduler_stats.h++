@@ -3,7 +3,7 @@
 #define CONCAL_SCHEDULER_STATS_H
 #include <atomic>
 
-#include "pure/stats.h++"
+#include <pure/stats.h++>
 
 class alignas(128) SchedulerStats {
     private:

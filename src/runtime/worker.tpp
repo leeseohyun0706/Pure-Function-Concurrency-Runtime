@@ -23,6 +23,17 @@ void dispatch_enum(decltype(First) value, F&& fn) {
 
 inline thread_local void* tls_worker = nullptr;
 
+template<Policiable Policy>
+void Worker<Policy>::help_until(const std::atomic<ResultState>& ready) {
+    while (ready.load(std::memory_order_acquire) == ResultState::Empty) {
+        if (auto task = find_task()) {
+            task_run(task.get());
+        } else {
+            std::this_thread::yield();
+        }
+    }
+}
+
 // Return local worker indicating called thread
 template<typename Policy>
 Worker<Policy>* current_worker() {
@@ -45,9 +56,10 @@ void Worker<Policy>::task_run(TaskRawPtr task) {
 
     if constexpr (Policy::tracing_enable)
         _tracer.task_started(task->taskId());
-    {
-        if constexpr (Policy::tracing_enable)
-            auto scope = _tracer.task_execution(task->taskId());
+    if constexpr (Policy::tracing_enable) {
+        auto scope = _tracer.task_execution(task->taskId());
+        result = task->execute();
+    } else {
         result = task->execute();
     }
 
@@ -106,7 +118,7 @@ TaskOwnerPtr Worker<Policy>::find_task() {
             }
 
             if constexpr (Policy::tracing_enable)
-                _tracer.steal_successed(raw->taskId());
+                _tracer.steal_successes(raw->taskId());
 
             return TaskOwnerPtr{raw};
         }
@@ -126,14 +138,13 @@ void Worker<Policy>::park(uint64_t epoch) {
 
     _state.store(WorkerState::Parked, std::memory_order_release);
 
-    {
-        if constexpr(Policy::tracing_enable)
+        if constexpr(Policy::tracing_enable) {
             auto scope = _tracer.parking(epoch);
-
-        // wait(observed) makes a current thread block as long as _wakeEpoch is the same as observed.
-        _context.signal.wait(epoch);
-    }
-
+            // wait() makes a current thread block as long as no worker's epoch changes.
+            _context.signal.wait(epoch);
+        }else {
+            _context.signal.wait(epoch);
+        }
 }
 
 /*
@@ -144,50 +155,69 @@ void Worker<Policy>::park(uint64_t epoch) {
  */
 template<Policiable Policy>
 void Worker<Policy>::run() {
-        tls_worker = this;
 
-        if constexpr (Policy::logging_enable)
-            FFF_LOG_DEBUG(_logger, "thread started");
+    tls_worker = this;
 
-        spdlog::stopwatch sw;
+    WaitContext waitContext{this,
+            [](void* self, const std::atomic<ResultState>& ready) {
+                static_cast<Worker<Policy>*>(self)->help_until(ready);
+            }
+    };
+
+    tls_wait_context = &waitContext;
+
+    if constexpr (Policy::logging_enable)
+        FFF_LOG_DEBUG(_logger, "thread started");
+
+    uint32_t spin_count = 0;
+
+    spdlog::stopwatch sw;
+
         // As long as atomic variable _is_stopped is false (Use acquire to read released value).
-        while (true) {
-            // Store wakeEpoch because it could change (new wakeup) during trying pop and steal.
-            const auto observed = _context.signal.snapshot();
+    while (true) {
 
-            _state.store(WorkerState::Searching, std::memory_order_release);
+        // Store wakeEpoch because it could change (new wakeup) during trying pop and steal.
+        const auto observed = _context.signal.snapshot();
 
-            if (auto task = find_task()) {
+        _state.store(WorkerState::Searching, std::memory_order_release);
+
+        if (auto task = find_task()) {
                 task_run(task.get());
                 continue;
-            }
-
-            if (_is_stopped.load(std::memory_order_acquire))
-                break;
-
-            if constexpr (Policy::idle_strategy == IdleStrategy::Park) {
-                park(observed);
-            }
-            else if constexpr (Policy::idle_strategy == IdleStrategy::Yield) {
-                std::this_thread::yield();
-            }
-            else if constexpr (Policy::idle_strategy == IdleStrategy::SpinThenPark) {
-                park(observed);
-            }
-
         }
 
-        const auto exec_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(sw.elapsed());
+        if (_is_stopped.load(std::memory_order_acquire))
+            break;
 
-        if constexpr (Policy::stats_enable)
+        if constexpr (Policy::idle_strategy == IdleStrategy::Park) {
+            park(observed);
+        }
+        else if constexpr (Policy::idle_strategy == IdleStrategy::Yield) {
+            std::this_thread::yield();
+        }
+        else if constexpr (Policy::idle_strategy == IdleStrategy::SpinThenPark) {
+            if (spin_count >= _config.spin_before_park) {
+                spin_count++;
+                continue;
+            }
+            park(observed);
+            spin_count = 0;
+        }
+
+    }
+
+    const auto exec_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(sw.elapsed());
+
+    if constexpr (Policy::stats_enable)
             _stats.total_execution_ns(exec_ns.count());
 
-        if constexpr (Policy::logging_enable)
+    if constexpr (Policy::logging_enable)
             FFF_LOG_DEBUG(_logger,
                 "thread exiting, executed={} exec_time={}ms",
                 _stats.snapshot().taskExecuted, sw.elapsed_ms().count());
 
-        tls_worker = nullptr;
+    tls_worker = nullptr;
+    tls_wait_context = nullptr;
 }
 
 template<Policiable Policy>
@@ -198,7 +228,7 @@ void Worker<Policy>::join() {
 }
 
 template<Policiable Policy>
-void Worker<Policy>::wake() {
+void Worker<Policy>::wake() noexcept {
     _context.signal.notify_one();
     // _recorder.instant(TraceEventKind::WakeSignal, {0}, 0);
 }
@@ -206,6 +236,7 @@ void Worker<Policy>::wake() {
 template<Policiable Policy>
 void Worker<Policy>::submit(Task *task) {
     if (!task) return;
+
     // _recorder.instant(TraceEventKind::TaskSubmitted, task->taskId(), 0);
     _deque.push(task);
     wake();
@@ -232,17 +263,21 @@ bool Worker<Policy>::try_steal(TaskRawPtr& out) {
 
 template<Policiable Policy>
 std::span<const TraceEvent> Worker<Policy>::records() const {
-    // Because WorkerRecordBuffer uses std::vector, it doesn't ensure lock-free or mutex something. (Edited)
-    if (!_is_stopped.load(std::memory_order_acquire)) {
-        throw std::runtime_error("Worker::records() called on running state");
+    if constexpr (Policy::tracing_enable) {
+        // Because WorkerRecordBuffer uses std::vector, it doesn't ensure lock-free or mutex something. (Edited)
+        if (!_is_stopped.load(std::memory_order_acquire)) {
+            throw std::runtime_error("Worker::records() called on running state");
+        }
+
+        const auto count = _tracer.count();
+        const auto dropped = _tracer.dropped();
+        if constexpr (Policy::logging_enable)
+            if (dropped > 0)
+                FFF_LOG_WARN(_logger, "trace events missed: dropped={}, capacity={}", dropped, count);
+
+        return _tracer.events();
+    } else {
+        return {};
     }
-
-    const auto count = _tracer.count();
-    const auto dropped = _tracer.dropped();
-    if constexpr (Policy::logging_enable)
-        if (dropped > 0)
-            FFF_LOG_WARN(_logger, "trace events missed: dropped={}, capacity={}", dropped, count);
-
-    return _tracer.events();
 }
 

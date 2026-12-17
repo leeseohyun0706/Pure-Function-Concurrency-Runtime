@@ -16,11 +16,13 @@ Runtime<Policy>::Runtime(const RuntimeConfiguration &config)
 
 template<Policiable Policy>
 void Runtime<Policy>::start()  {
-    const auto& s = _runtimeConfig.scheduler;
-    FFF_LOG_INFO(_logger, "starting: workers={} stealing={} batch={} tracing={} (buf={})",
-               s.worker_size, Policy::stealing_mode != StealingMode::Disabled,
-               s.global_queue_batch_size,
-               _runtimeConfig.tracing.enable, _runtimeConfig.tracing.buffer_size);
+    if constexpr (Policy::logging_enable) {
+        const auto& s = _runtimeConfig.scheduler;
+        FFF_LOG_INFO(_logger, "starting: workers={} stealing={} batch={} tracing={} (buf={})",
+                   s.worker_size, Policy::stealing_mode != StealingMode::Disabled,
+                   s.global_queue_batch_size,
+                   _runtimeConfig.tracing.enable, _runtimeConfig.tracing.buffer_size);
+    }
     _scheduler->start();
 }
 
@@ -28,7 +30,8 @@ void Runtime<Policy>::start()  {
 template<Policiable Policy>
 void Runtime<Policy>::shutdown() {
     _scheduler->shutdown();
-    FFF_LOG_INFO(_logger, "safety-shutdown completed");
+    if constexpr (Policy::logging_enable)
+        FFF_LOG_INFO(_logger, "safety-shutdown completed");
     _loggingContext.flush();
 }
 

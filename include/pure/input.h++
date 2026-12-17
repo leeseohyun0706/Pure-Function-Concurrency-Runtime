@@ -27,7 +27,9 @@ public:
         return std::get<T>(_source);
     }
 
-    // Return an error if the source is SlotRef type and contains an error, otherwise nullptr.
+    /**
+     * @brief Return an error if the source has both a slot type and an error, otherwise nullptr.
+     */
     [[nodiscard]] std::exception_ptr error() const noexcept {
         if (auto* slot = std::get_if<SlotRef>(&_source)) return (*slot)->error();
         return nullptr;

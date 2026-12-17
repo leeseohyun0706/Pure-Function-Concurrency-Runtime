@@ -14,7 +14,7 @@ class LoggingContext;
 /*
  * Scheduler distributes tasks through worker threads.
  */
-template<typename Policy>
+template<Policiable Policy>
 class Scheduler {
 private:
 
@@ -43,8 +43,7 @@ public:
 
     void start();
     void shutdown();
-    
-    auto& getPolicy() noexcept { return _policy; }
+
     void exportTrace(std::ostream& out);
 
     void seal(TaskRawPtr task);

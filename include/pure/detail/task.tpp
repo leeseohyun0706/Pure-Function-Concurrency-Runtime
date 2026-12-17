@@ -39,7 +39,7 @@ void Task::resolve_dependency(SchedulerPolicy<Policy>& scheduler) {
 
     if (previous == 0) {
         if constexpr (Policy::logging_enable)
-            FFF_LOG_CRITICAL(scheduler.spdlogger(), "task-dependency underflow: taskId={}", _taskId);
+            FFF_LOG_CRITICAL(scheduler.logger(), "task-dependency underflow: taskId={}", _taskId);
         std::terminate();
     }
     // If there is no dependency at the time (also, the early-completed task), make ready itself to the scheduler.

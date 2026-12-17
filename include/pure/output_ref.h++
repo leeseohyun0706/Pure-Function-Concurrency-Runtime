@@ -12,6 +12,7 @@ class Task;
 template<typename T>
 class OutputRef {
 private:
+
     using Slot = OutputSlot<T>;
 
     std::shared_ptr<const Slot> _slot;
@@ -36,13 +37,13 @@ public:
         };
     }
 
-    const T& operator*() const noexcept { return *wait_and_get(); }
+    const T& operator*() const { return *wait_and_get(); }
 
     const T& read_ready() const {
         return _slot->read_ready();
     }
 
-    void wait() const noexcept { return _slot->wait(); }
+    void wait() const { return _slot->wait(); }
 };
 
 

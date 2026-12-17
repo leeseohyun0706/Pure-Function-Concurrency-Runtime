@@ -104,6 +104,6 @@ namespace util {
     }
 }
 
-#include "../../src/runtime/runtime.tpp"
+#include "runtime/runtime.tpp"
 
 #endif //CONCAL_RUNTIME_H

@@ -50,6 +50,31 @@ TEST_P(RuntimeMatrixFixture, IndependentTasksReturnCorrectValue) {
 }
 
 
+uint64_t fib_sequential(uint64_t n) {
+    if (n <= 1) return n;
+
+    return fib_sequential(n - 1) + fib_sequential(n - 2);
+}
+
+TEST_F(RuntimeFixture, Fibbonacci) {
+
+    PureFunc<uint64_t(uint64_t)> fib = runtime.func_register([&](uint64_t n)  {
+        if (n <= 1)
+            return n;
+        // To prevent a deadlock from recursive, I applied cooperative waiting.
+        auto a = runtime.invoke(fib, n - 1);
+        auto b = runtime.invoke(fib, n - 2);
+        return *a + *b;
+    });
+
+    runtime.start();
+
+    auto res = runtime.invoke(fib, 10);
+
+    EXPECT_EQ(*res, fib_sequential(10));
+
+}
+
 /*
  * Testing if a task in lambda function works
  */
@@ -70,7 +95,6 @@ uint64_t compute(uint64_t x, uint32_t iterations) {
     for (uint32_t i = 0; i < iterations; ++i) {
         x = x * 6364136223846793005ULL + 1;
     }
-
     return x;
 }
 

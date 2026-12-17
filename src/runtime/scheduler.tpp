@@ -6,30 +6,31 @@
 #include <pure/logging/logger.h++>
 #include "tracing/trace_exporter.h++"
 
-template<typename Policy>
+template<Policiable Policy>
 void Scheduler<Policy>::exportTrace(std::ostream &out) {
+    if constexpr (Policy::tracing_enable) {
+        if (_executionContext.control.state() != SchedulerState::Stopped)
+            throw std::logic_error("exportTrace() is only available when a scheduler is stopped");
 
-    if (_executionContext.control.state() != SchedulerState::Stopped)
-        throw std::logic_error("exportTrace() is only available when a scheduler is stopped");
+        PerfettoTraceExporter exporter;
+        std::vector<TraceEvent> events;
+        for (auto& worker : _workers) {
+            for (auto& event: worker->records())
+                events.push_back(event);
+        }
 
-    PerfettoTraceExporter exporter;
-    std::vector<TraceEvent> events;
-    for (auto& worker : _workers) {
-        for (auto& event: worker->records())
-            events.push_back(event);
+        exporter.exportTrace(std::span<const TraceEvent>(events), out);
     }
-
-    exporter.exportTrace(std::span<const TraceEvent>(events), out);
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 void Scheduler<Policy>::seal(TaskRawPtr task) {
     task->seal<Policy>(_policy);
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 RuntimeStatsSnapshot Scheduler<Policy>::stats_snapshot() const {
     if (_executionContext.control.state() != SchedulerState::Stopped)
         throw std::logic_error(
@@ -48,7 +49,7 @@ RuntimeStatsSnapshot Scheduler<Policy>::stats_snapshot() const {
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 void Scheduler<Policy>::start() {
     if (_executionContext.control.state() == SchedulerState::Running) {
         throw std::runtime_error("The scheduler is already started.");
@@ -61,13 +62,13 @@ void Scheduler<Policy>::start() {
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 void Scheduler<Policy>::shutdown() {
     if (_executionContext.control.state() == SchedulerState::Stopped) {
         throw std::runtime_error("The scheduler is already stopped");
     }
 
-    if (_config.shutdown_mode == SchedulerConfiguration::ShutdownMode::Drain) {
+    if constexpr (Policy::shutdown_mode == ShutdownMode::Drain) {
         if constexpr (Policy::logging_enable)
             FFF_LOG_INFO(_logger, "draining started");
 
@@ -111,7 +112,7 @@ void Scheduler<Policy>::shutdown() {
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 void Scheduler<Policy>::stop_request()  {
     for (auto& worker : _workers) {
         worker->stop_request();
@@ -121,7 +122,7 @@ void Scheduler<Policy>::stop_request()  {
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 void Scheduler<Policy>::join_worker() const {
     for (auto& worker : _workers) {
         worker->join();
@@ -129,7 +130,7 @@ void Scheduler<Policy>::join_worker() const {
 }
 
 
-template<typename Policy>
+template<Policiable Policy>
 Scheduler<Policy>::Scheduler(LoggingContext &loggingContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
     : _config(config),
     _loggingContext(loggingContext),
@@ -148,7 +149,7 @@ Scheduler<Policy>::Scheduler(LoggingContext &loggingContext, SchedulerConfigurat
     }
 }
 
-template<typename Policy>
+template<Policiable Policy>
 Scheduler<Policy>::~Scheduler() {
     if (_executionContext.control.state() != SchedulerState::Stopped) shutdown();
 }

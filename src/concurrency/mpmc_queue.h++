@@ -31,7 +31,7 @@ public:
 
 	~MPMCQueue() = default;
 
-	bool try_push(T const& data) noexcept
+	bool try_push(const T& data) noexcept
 	{
 		auto pos = _tail.load(std::memory_order_relaxed);
 
@@ -143,6 +143,7 @@ private:
 	const size_t _buffer_mask;
 
 	std::unique_ptr<Slot[]> _buffer;
+
 	// Because both _head and _tail only indicate preempt slot, be able to use relaxed.
 	alignas(Alignment) std::atomic<size_t>	_head{0};
 	alignas(Alignment) std::atomic<size_t> _tail{0};

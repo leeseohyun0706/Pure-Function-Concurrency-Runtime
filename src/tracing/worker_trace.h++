@@ -20,13 +20,15 @@ public:
     // explicit WorkerTrace(TraceRecorder& recorder) : _recorder(recorder) {}
     explicit WorkerTrace(TracingConfiguration& config, WorkerId workerId, TraceRecorder::Clock::time_point origin)
     : _buffer(config.buffer_size),
-    _recorder(_buffer, workerId, origin, config) {
+    _recorder(_buffer, workerId, origin, config)
+    {
     }
 
 
     void task_started(TaskId id) noexcept {
         _recorder.instant(TraceEventKind::TaskStarted, id);
     }
+
     void task_finished(TaskId id) noexcept {
         _recorder.instant(TraceEventKind::TaskFinished, id);
     }
@@ -35,7 +37,7 @@ public:
         _recorder.instant(TraceEventKind::StealAttempted);
     }
 
-    void steal_successed(TaskId id) noexcept {
+    void steal_successes(TaskId id) noexcept {
         _recorder.instant(TraceEventKind::StealSucceed, id);
     }
 
