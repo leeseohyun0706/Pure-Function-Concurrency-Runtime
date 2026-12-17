@@ -183,6 +183,7 @@ void Worker<Policy>::run() {
 
         if (auto task = find_task()) {
                 task_run(task.get());
+                spin_count = 0;
                 continue;
         }
 
@@ -196,7 +197,7 @@ void Worker<Policy>::run() {
             std::this_thread::yield();
         }
         else if constexpr (Policy::idle_strategy == IdleStrategy::SpinThenPark) {
-            if (spin_count >= _config.spin_before_park) {
+            if (spin_count <= _config.spin_before_park) {
                 spin_count++;
                 continue;
             }
@@ -247,7 +248,6 @@ void Worker<Policy>::start() {
     _is_stopped.store(false, std::memory_order_release);
     _thread = std::thread(&Worker<Policy>::run, this);
 }
-
 
 template<Policiable Policy>
 void Worker<Policy>::stop_request() {

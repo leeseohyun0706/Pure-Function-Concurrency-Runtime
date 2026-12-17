@@ -9,12 +9,12 @@
 /*
  * Lock-Free Single-Producer Single-Consumer Queue.
  */
-template<typename T>
+template<typename T, size_t Alignment = 128>
 class SPSCQueue {
 private:
 
-    alignas(64) std::atomic<size_t> _head{0};
-    alignas(64) std::atomic<size_t> _tail{0};
+    alignas(Alignment) std::atomic<size_t> _head{0};
+    alignas(Alignment) std::atomic<size_t> _tail{0};
     size_t _capacity{0};
     std::unique_ptr<T[]> _buffer;
 public:
@@ -40,8 +40,8 @@ public:
 
     // Pop at index of head
     bool pop(T& data) {
-        const auto tail = _tail.load(std::memory_order_relaxed);
-        const auto head = _head.load(std::memory_order_acquire);
+        const auto tail = _tail.load(std::memory_order_acquire);
+        const auto head = _head.load(std::memory_order_relaxed);
 
         if (head == tail) return false; // Empty
 

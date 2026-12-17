@@ -49,19 +49,13 @@ namespace benchmark {
             state.counters["tasks_failed"] = Counter(_scheduler.failed, per_iteration);
             state.counters["tasks_skipped"] = Counter(_scheduler.skipped, per_iteration);
 
-            state.counters["tasks_per_sec"] = Counter(_worker.taskExecuted, Counter::kIsRate);
+            // state.counters["tasks_per_sec"] = Counter(_worker.taskExecuted, Counter::kIsRate);
             state.counters["steal_attempts"] = Counter(_worker.stealAttempts, per_iteration);
             state.counters["steal_successes"] = Counter(_worker.stealSuccesses, per_iteration);
             state.counters["stolen_tasks"] = Counter(_worker.stolenTasks, per_iteration);
 
             state.counters["steal_success_pct"] =
                 100.0 * ratio(
-                    _worker.stealSuccesses,
-                    _worker.stealAttempts
-                );
-
-            state.counters["steal_success_rate"] =
-                ratio(
                     _worker.stealSuccesses,
                     _worker.stealAttempts
                 );

@@ -12,11 +12,17 @@ target_include_directories(queue_benchmark PRIVATE
 target_link_libraries(queue_benchmark PRIVATE concal benchmark::benchmark_main)
 
 
-add_executable(runtime_benchmark runtime/runtime_configuration.cpp)
+add_executable(runtime_benchmark
+        runtime/experiments/injection_queue.cpp
+        runtime/experiments/idle_strategy.cpp
+        runtime/experiments/stealing_mode.cpp
+)
 
 target_include_directories(runtime_benchmark PRIVATE
         ${PROJECT_SOURCE_DIR}/src/concurrency
         ${CMAKE_CURRENT_SOURCE_DIR}/common/
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/common/
+        ${CMAKE_CURRENT_SOURCE_DIR}/runtime/workloads/
 )
 
 target_link_libraries(runtime_benchmark PRIVATE concal benchmark::benchmark_main)

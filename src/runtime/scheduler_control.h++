@@ -19,7 +19,7 @@ public:
 
     void admit() {
         _outstanding.fetch_add(1, std::memory_order_release);
-        auto s = _state.load();
+        auto s = _state.load(std::memory_order_acquire);
 
         if (s != SchedulerState::Running) {
             retire();

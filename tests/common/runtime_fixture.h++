@@ -66,18 +66,20 @@ protected:
 
     template<typename Policy>
     static void export_trace(Runtime<Policy>& runtime) {
-        if (!runtime.getRuntimeConfig().tracing.enable) return;
+        if constexpr (Policy::tracing_enable) {
+            if (!runtime.getRuntimeConfig().tracing.enable) return;
 
-        auto* testInfo = ::testing::UnitTest::GetInstance()->current_test_info();
-        const std::filesystem::path outDir = traceDir();
+            auto* testInfo = ::testing::UnitTest::GetInstance()->current_test_info();
+            const std::filesystem::path outDir = traceDir();
 
-        std::string name = std::string{testInfo->test_suite_name()} + "." + testInfo->name();
-        // Because test_suit_name() and name() possibly contain the character '/', it needs to be replaced.
-        std::replace(name.begin(), name.end(), '/', '_');
+            std::string name = std::string{testInfo->test_suite_name()} + "." + testInfo->name();
+            // Because test_suit_name() and name() possibly contain the character '/', it needs to be replaced.
+            std::replace(name.begin(), name.end(), '/', '_');
 
-        std::filesystem::create_directories(traceDir());
-        std::ofstream out(outDir / (name + ".json"));
-        runtime.exportTrace(out);
+            std::filesystem::create_directories(traceDir());
+            std::ofstream out(outDir / (name + ".json"));
+            runtime.exportTrace(out);
+        }
     }
 
     Runtime<test::TestPolicyConfiguration> runtime{test::make_config()};
