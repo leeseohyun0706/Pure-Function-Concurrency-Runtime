@@ -6,9 +6,9 @@
 #include <pure/configuration.h++>
 #include <pure/task.h++>
 
-#include "aliases.h++"
-#include "stats.h++"
-#include "func_registry.h++"
+#include <pure/aliases.h++>
+#include <pure/stats.h++>
+#include <pure/func_registry.h++>
 
 template<Policiable Policy = PolicyConfiguration>
 class Runtime {
@@ -16,17 +16,17 @@ private:
 
     RuntimeConfiguration _runtimeConfig;
 
-    LoggingContext _loggingContext;
-    std::unique_ptr<Scheduler<Policy>> _scheduler;
+    [[no_unique_address]] std::conditional_t<Policy::logging_enable, LoggingContext, DisabledLoggingContext> _loggingContext;
+    Scheduler<Policy> _scheduler;
     IdGenerator<FuncId> _funcIdGenerator;
     IdGenerator<TaskId> _taskIdGenerator;
 
     FuncRegistry _funcRegistry;
 
-    spdlog::logger& _logger;
+    [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
 
-    void admit();
-    void seal(Task& task);
+    void admit() noexcept;
+    void seal(TaskRawPtr& task);
 
     template<typename R, typename... Params, typename... Args>
     static auto create_task(
@@ -50,9 +50,15 @@ public:
     ~Runtime();
 
     void start();
-    void shutdown(); ///> shutdown() should be called before a Runtime deconstruct.
 
+    ///> shutdown() should be called before a Runtime deconstruct.
+    void shutdown();
 
+    /**
+     * @brief register a function into the function registry and return its handling.
+     *
+     * @warning func_register() should be called after start() of its runtime.
+     */
     template<typename F>
     auto func_register(F&& fn) {
         using T = std::decay_t<F>;
@@ -75,7 +81,7 @@ public:
         // Move ownership to raw.
         TaskRawPtr raw = task.release();
 
-        seal(*raw);
+        seal(raw);
 
         return output;
     }
@@ -83,7 +89,7 @@ public:
 
     void exportTrace(std::ostream& os);
 
-    const RuntimeConfiguration& getRuntimeConfig() const { return _runtimeConfig; }
+    const RuntimeConfiguration& getRuntimeConfig() const noexcept { return _runtimeConfig; }
 
     RuntimeStatsSnapshot stats_snapshot() const;
 };
@@ -91,7 +97,7 @@ public:
 
 namespace util {
     template<typename Func>
-    auto map_range(size_t begin, size_t end, Func fn) {
+    auto map_range(size_t begin, size_t end, Func&& fn) {
         using R = std::remove_cvref_t<std::invoke_result_t<const Func&, std::size_t>>;
 
         std::vector<R> results;
@@ -102,6 +108,7 @@ namespace util {
         }
         return results;
     }
+
 }
 
 #include "runtime/runtime.tpp"

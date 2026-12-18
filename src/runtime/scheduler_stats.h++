@@ -2,10 +2,10 @@
 #ifndef CONCAL_SCHEDULER_STATS_H
 #define CONCAL_SCHEDULER_STATS_H
 #include <atomic>
-
+#include <pure/defines.h++>
 #include <pure/stats.h++>
 
-class alignas(128) SchedulerStats {
+class alignas(kHardwareCacheLine) SchedulerStats {
     private:
     std::atomic<uint64_t> _submitted{0};
     std::atomic<uint64_t> _completed{0};

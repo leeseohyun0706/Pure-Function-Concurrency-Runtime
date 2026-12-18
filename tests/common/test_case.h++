@@ -8,7 +8,6 @@
 struct RuntimeTestCase {
     uint32_t workers = 4;
     size_t task_count = 1000;
-    // bool work_stealing = true;
     StealingMode stealing_mode = StealingMode::Bulk;
     uint32_t batch_size = 8;
 };

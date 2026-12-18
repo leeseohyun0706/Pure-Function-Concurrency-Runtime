@@ -1,13 +1,12 @@
 
 #ifndef CONCAL_LOGGER_H
 #define CONCAL_LOGGER_H
-#include <string>
-#include "pure/id.h++"
-#include <spdlog/spdlog.h>
-#include <spdlog/fmt/fmt.h>
-#include <spdlog/sinks/stdout_color_sinks.h>
-#include "pure/configuration.h++"
+#include <pure/id.h++>
+#include <pure/configuration.h++>
 
+#include <spdlog/spdlog.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
+#include <string>
 
 
 inline spdlog::level::level_enum to_spdlog_level(const LoggingConfiguration::Level& level) {
@@ -31,7 +30,11 @@ inline spdlog::level::level_enum to_spdlog_level(const LoggingConfiguration::Lev
     }
 }
 
-
+class DisabledLoggingContext {
+public:
+    explicit DisabledLoggingContext(const LoggingConfiguration&) {}
+    DisabledLogger make(const std::string_view&) { return {}; }
+};
 
 class LoggingContext {
 private:
@@ -53,7 +56,7 @@ public:
                 );
     }
 
-    spdlog::logger& make(std::string_view name) {
+    Logger& make(const std::string_view& name) {
         auto l = std::make_shared<spdlog::logger>(
             _prefix + std::string(name),
             _sinks.begin(), _sinks.end()
@@ -74,12 +77,5 @@ inline void LoggingContext::flush() const {
     }
 }
 
-
-template<typename Tag>
-struct fmt::formatter<Id<Tag>> : fmt::formatter<uint64_t> {
-    auto format(const Id<Tag>& id, fmt::format_context& ctx) const {
-        return fmt::formatter<uint64_t>::format(id._value, ctx);
-    }
-};
 
 #endif //CONCAL_LOGGER_H

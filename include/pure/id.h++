@@ -2,6 +2,7 @@
 #ifndef CONCAL_ID_H
 #define CONCAL_ID_H
 #include <atomic>
+#include <spdlog/fmt/fmt.h>
 
 template<typename Tag>
 struct Id {
@@ -30,6 +31,13 @@ public:
         return ID{
             _counter.fetch_add(1, std::memory_order_relaxed)
         };
+    }
+};
+
+template<typename Tag>
+struct fmt::formatter<Id<Tag>> : fmt::formatter<uint64_t> {
+    auto format(const Id<Tag>& id, fmt::format_context& ctx) const {
+        return fmt::formatter<uint64_t>::format(id._value, ctx);
     }
 };
 

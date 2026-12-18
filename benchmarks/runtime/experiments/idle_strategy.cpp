@@ -18,7 +18,6 @@ using ParkIdlePolicy = BenchmarkPolicy<
     IdleStrategy::Park
 >;
 
-
 BENCHMARK_TEMPLATE(BM_Runtime, ParkIdlePolicy, WideWorkload)
     ->Apply(StandardArguments)
     ->UseRealTime();

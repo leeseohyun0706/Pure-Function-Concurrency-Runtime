@@ -7,11 +7,10 @@
 #include <span>
 #include <utility>
 
-#define MPMC_QUEUE_CACHE_LINE 128
 
 template<
 	typename T,
-	size_t Alignment = MPMC_QUEUE_CACHE_LINE // Cache line align
+	size_t Alignment // Cache line align
 >
 class MPMCQueue
 // Implementation of Dmitry Vyukov's Bounded MPMC Queue

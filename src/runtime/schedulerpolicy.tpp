@@ -1,11 +1,10 @@
 #pragma once
 
-
 #include "schedulerpolicy.h++"
 #include "execution_context.h++"
-#include "runtime/worker.h++"
-#include <pure/logging/logger.h++>
-#include "pure/defines.h++"
+#include "worker.h++"
+
+#include <pure/defines.h++>
 
 static constexpr size_t MAX_BATCH_SIZE = 64;
 
@@ -14,7 +13,7 @@ SchedulerPolicy<Policy>::SchedulerPolicy(
     std::vector<WorkerOwnerPtr<Policy>>& _workers,
     SchedulerConfiguration& config,
     WorkerExecutionContext& context,
-    spdlog::logger& logger
+    decltype(_logger) logger
     ) noexcept
     : _config(config), _workers(_workers), _logger(logger), _context(context)
 {
@@ -24,8 +23,8 @@ SchedulerPolicy<Policy>::SchedulerPolicy(
 template<Policiable Policy>
 size_t SchedulerPolicy<Policy>::batch_steal_from_worker(
     TaskRawPtr& out,
-    WorkerTaskQueue& thief,
-    WorkerTaskQueue& victim
+    Worker<Policy>& thief,
+    Worker<Policy>& victim
     ) {
 
     assert(_config.bulk_stealing_batch_size >= 1);
@@ -36,11 +35,11 @@ size_t SchedulerPolicy<Policy>::batch_steal_from_worker(
 
     auto output = std::span{buffer}.first(_config.bulk_stealing_batch_size);
 
-    const auto count = victim.steal_bulk(output);
+    const auto count = victim._deque.steal_bulk(output);
     if (count == 0) return 0;
 
     for (size_t i = 1; i < count; ++i) {
-        thief.push(output[i]);
+        thief._deque.push(output[i]);
     }
     if (count > 1) _context.signal.notify_one();
     out = output[0];
@@ -65,7 +64,7 @@ size_t SchedulerPolicy<Policy>::try_steal_from_workers(TaskRawPtr& out, Worker<P
         if (&victim == &thief) continue;
 
         if constexpr (Policy::stealing_mode == StealingMode::Bulk) {
-            if (const auto count = batch_steal_from_worker(out, thief.get_deque(), victim.get_deque()); count > 0)
+            if (const auto count = batch_steal_from_worker(out, thief, victim); count > 0)
                 return count;
         } else {
             if (victim.try_steal(out)) return 1;
@@ -77,16 +76,13 @@ size_t SchedulerPolicy<Policy>::try_steal_from_workers(TaskRawPtr& out, Worker<P
 
 template<Policiable Policy>
 size_t SchedulerPolicy<Policy>::refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque) {
-
     if constexpr (Policy::refill_mode == RefillMode::Bulk) {
         assert(_config.global_queue_batch_size >= 1);
         assert(_config.global_queue_batch_size <= MAX_BATCH_SIZE);
 
-        const auto batch_size = _config.global_queue_batch_size;
-
         std::array<TaskRawPtr, MAX_BATCH_SIZE> buffer{};
 
-        auto output = std::span{buffer}.first(batch_size);
+        auto output = std::span{buffer}.first(_config.global_queue_batch_size);
         const auto count = _injectionQueue.pop_bulk(output);
 
         if (count == 0) return 0;

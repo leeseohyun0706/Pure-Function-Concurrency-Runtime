@@ -2,6 +2,12 @@
 #ifndef CONCAL_DEFINES_H
 #define CONCAL_DEFINES_H
 
+#include <new>
+
+constexpr auto kHardwareCacheLine = std::hardware_destructive_interference_size;
+
+struct DisabledLogger {};
+
 #define FFF_LOGGING_ENABLE 1
 
 #define FFF_STATS_BY_POLICY(...) if constexpr (Policy::stats_enable) { __VA_ARGS__ }

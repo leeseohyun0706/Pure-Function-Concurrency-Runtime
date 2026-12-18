@@ -1,11 +1,11 @@
 
 #ifndef CONCAL_WORKER_STATS_H
 #define CONCAL_WORKER_STATS_H
-#include <atomic>
 
-#include "pure/stats.h++"
+#include <pure/stats.h++>
+#include <pure/defines.h++>
 
-class alignas(64) WorkerStats {
+class alignas(kHardwareCacheLine) WorkerStats {
     private:
 
     // Because editing of WorkerStats is only executed by one worker thread, not need to use atomic.

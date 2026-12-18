@@ -4,14 +4,16 @@
 
 #include <pure/task.h++>
 #include <pure/configuration.h++>
-#include <spdlog/spdlog.h>
-#include <span>
 #include <pure/aliases.h++>
 
 #include "concurrency/mpmc_queue.h++"
 #include "concurrency/mutex_queue.h++"
 
-struct Empty_ {};
+#include <spdlog/spdlog.h>
+#include <span>
+
+
+struct DisabledOverflowQueue {};
 
 template<
     typename Queue = MPMCTaskQueue,
@@ -23,7 +25,7 @@ class InjectionQueue {
 private:
     Queue _queue;
 
-    [[no_unique_address]] std::conditional_t<overflow_enable, OverflowTaskQueue, Empty_> _overflowQueue;
+    [[no_unique_address]] std::conditional_t<overflow_enable, OverflowTaskQueue, DisabledOverflowQueue> _overflowQueue;
 
 public:
     explicit InjectionQueue(size_t capacity = 1024) : _queue(capacity) {}
@@ -68,13 +70,12 @@ private:
 
     InjectionQueue<typename Policy::InjectionQueueT> _injectionQueue{Policy::injection_queue_capacity};
 
-
-    Logger& _logger;
+    [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
 
     WorkerExecutionContext& _context;
 
     size_t refill_from_global(TaskRawPtr& out, WorkerTaskQueue& _deque);
-    size_t batch_steal_from_worker(TaskRawPtr& out, WorkerTaskQueue& thief, WorkerTaskQueue& victim);
+    size_t batch_steal_from_worker(TaskRawPtr& out, Worker<Policy>& thief, Worker<Policy>& victim);
     void inject(TaskRawPtr task);
 
 public:
@@ -83,7 +84,7 @@ public:
         std::vector<WorkerOwnerPtr<Policy>>& _workers,
         SchedulerConfiguration& config,
         WorkerExecutionContext& context,
-        Logger& logger
+        decltype(_logger) logger
         ) noexcept;
 
 

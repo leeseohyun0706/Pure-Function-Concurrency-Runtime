@@ -1,32 +1,23 @@
 #ifndef CONCAL_CONFIGURATION_H
 #define CONCAL_CONFIGURATION_H
-#include <envcfg/envcfg.h++>
-#include <iostream>
-#include <thread>
-#include <unordered_map>
 
-#include "aliases.h++"
+#include <pure/aliases.h++>
 #include <pure/detail/policy_configuration.h++>
+#include <envcfg/envcfg.h++>
+
 template <typename T> std::optional<T> from_string(const std::string_view &str);
 
 struct WorkerConfiguration {
   uint32_t initial_deque_capacity = 32;
-  uint32_t spin_before_park = 16; // Only used for SpinThenPark
+  uint32_t spin_before_park = 16;
 };
 
 // Configuration for Scheduler
 struct SchedulerConfiguration {
-
-
   uint32_t worker_size = std::max(
-      1u, std::thread::hardware_concurrency()); // Thread size in current
+      1u, std::thread::hardware_concurrency());
 
-
-  // bool work_stealing = true;
-  bool bulk_transfer = true;
   uint32_t global_queue_batch_size = 8;
-
-  // bool bulk_stealing = true;
   uint32_t bulk_stealing_batch_size = 8;
 
   WorkerConfiguration worker{};
@@ -39,7 +30,6 @@ struct TracingConfiguration {
   uint32_t buffer_size = 4096 * 10;
 };
 
-
 struct LoggingConfiguration {
   // Copy from spdlog::level::level_enum structure
   enum class Level { Trace, Debug, Info, Warn, Error, Critical, Off };
@@ -51,8 +41,6 @@ struct LoggingConfiguration {
 
   bool console = false;
 };
-
-
 
 template<> struct envcfg::Binding<LoggingConfiguration> {
   using T = LoggingConfiguration;
@@ -78,7 +66,6 @@ template <> struct envcfg::Binding<SchedulerConfiguration> {
 
   static constexpr auto fields = std::make_tuple(
       Field(&T::worker_size, "FFF_WORKER_SIZE"),
-      Field(&T::bulk_transfer, "FFF_BULK_TRANSFER_ENABLE"),
       Field(&T::global_queue_batch_size, "FFF_GLOBAL_DEQUE_BATCH_SIZE"));
 };
 

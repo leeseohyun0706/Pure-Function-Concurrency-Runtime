@@ -1,25 +1,11 @@
 #pragma once
 
-#include "worker.h++"
+#include <pure/defines.h++>
 #include <pure/logging/logger.h++>
+
+#include "worker.h++"
 #include <spdlog/stopwatch.h>
-#include "pure/defines.h++"
 
-template<auto First, auto... Rest, typename F>
-void dispatch_enum(decltype(First) value, F&& fn) {
-    if (value == First) {
-        std::forward<F>(fn)(
-            std::integral_constant<decltype(First), First>{}
-        );
-        return;
-    }
-
-    if constexpr (sizeof...(Rest) > 0) {
-        dispatch_enum<Rest...>(value, std::forward<F>(fn));
-    } else {
-        throw std::invalid_argument("Invalid enum value");
-    }
-}
 
 inline thread_local void* tls_worker = nullptr;
 
@@ -197,7 +183,7 @@ void Worker<Policy>::run() {
             std::this_thread::yield();
         }
         else if constexpr (Policy::idle_strategy == IdleStrategy::SpinThenPark) {
-            if (spin_count <= _config.spin_before_park) {
+            if (spin_count < _config.spin_before_park) {
                 spin_count++;
                 continue;
             }
@@ -231,14 +217,11 @@ void Worker<Policy>::join() {
 template<Policiable Policy>
 void Worker<Policy>::wake() noexcept {
     _context.signal.notify_one();
-    // _recorder.instant(TraceEventKind::WakeSignal, {0}, 0);
 }
 
 template<Policiable Policy>
-void Worker<Policy>::submit(Task *task) {
+void Worker<Policy>::submit(TaskRawPtr task) {
     if (!task) return;
-
-    // _recorder.instant(TraceEventKind::TaskSubmitted, task->taskId(), 0);
     _deque.push(task);
     wake();
 }
@@ -250,14 +233,14 @@ void Worker<Policy>::start() {
 }
 
 template<Policiable Policy>
-void Worker<Policy>::stop_request() {
+void Worker<Policy>::stop_request() noexcept {
     _state.store(WorkerState::Stopped, std::memory_order_release);
     _is_stopped.store(true, std::memory_order_release);
     wake();
 }
 
 template<Policiable Policy>
-bool Worker<Policy>::try_steal(TaskRawPtr& out) {
+bool Worker<Policy>::try_steal(TaskRawPtr& out) noexcept {
     return _deque.steal(out);
 }
 

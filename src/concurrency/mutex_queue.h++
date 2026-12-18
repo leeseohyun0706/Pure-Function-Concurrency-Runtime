@@ -5,6 +5,7 @@
 #include <condition_variable>
 #include <queue>
 #include <cassert>
+#include <span>
 
 template<typename T, size_t Alignment>
 class CircularQueue {

@@ -3,17 +3,15 @@
 #define CONCAL_WORKER_H
 
 #include <spdlog/spdlog.h>
-#include <deque>
 #include <thread>
+
+#include <pure/aliases.h++>
+#include <pure/configuration.h++>
+#include <pure/task.h++>
 
 #include "runtime/worker_stats.h++"
 #include "concurrency/chase_lev_deque.h++"
-#include <pure/task.h++>
 #include "tracing/worker_trace.h++"
-#include <pure/aliases.h++>
-
-#include "pure/configuration.h++"
-
 
 
 enum class WorkerState {
@@ -47,14 +45,12 @@ private:
 
     // Debugging
     [[no_unique_address]] std::conditional_t<Policy::tracing_enable == true, WorkerTrace, DisabledTracing> _tracer;
-    Logger& _logger;
+    [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
 
     WorkerExecutionContext& _context;
 
-
+    ///> return a task from a whole finding process (if a result is tasks, it returns a first found task).
     TaskOwnerPtr find_task();
-
-    friend class SchedulerPolicy<Policy>;
 
     ///> block the worker thread until wake signal is received
     void park(uint64_t epoch);
@@ -64,6 +60,8 @@ private:
 
     ///> thread-execution
     void run();
+
+    friend class SchedulerPolicy<Policy>;
 public:
 
     WorkerId workerId() const noexcept {
@@ -74,7 +72,7 @@ public:
         WorkerId workerId,
         SchedulerPolicy<Policy>& policy,
         TraceRecorder::Clock::time_point origin,
-        Logger& logger,
+        decltype(_logger) logger,
         const WorkerConfiguration& config,
         TracingConfiguration& tracingConfig,
         WorkerExecutionContext &context
@@ -92,37 +90,30 @@ public:
     // Warning: Worker::join() does not mean to wait as long as local deque is not empty; it's thread-join.
     void join();
     void wake() noexcept;
-    void submit(Task* task);
+    void submit(TaskRawPtr task);
 
     void start();
 
     // This is only called by other threads.
-    bool try_steal(TaskRawPtr& out); // Try to steal from the worker.
+    bool try_steal(TaskRawPtr& out) noexcept; // Try to steal from the worker.
 
 
     // Because worker thread could be still running when stop signal is received, there are two ways in scheduler policy:
     // First : Just entirely stop the worker when stop is requested, regardless of whether local deque is empty or not (SchedulerConfiguration::ShutdownMode::Cancel).
     // Second : Stop the worker after all tasks in local deque entirely popped (SchedulerConfiguration::ShutdownMode::Drain).
     // These two options are applied by the SchedulerConfiguration::shutdown_mode
-    void stop_request();
+    void stop_request() noexcept;
 
     /**
      * @brief Returns a span of list containing worker's events.
      */
     std::span<const TraceEvent> records() const;
 
-
-    WorkerTaskQueue& get_deque() noexcept { // Local Chase-Lev deque
-        return _deque;
-    }
-
     Logger& logger() const noexcept { return _logger; }
-
     WorkerStats::Snapshot stats() const noexcept { return _stats.snapshot(); }
 
     void help_until(const std::atomic<ResultState>& ready);
-
-    bool belongs_to(const auto& policy) const { return &policy == &_policy; }
+    bool belongs_to(const auto& policy) const noexcept { return &policy == &_policy; }
 };
 
 inline std::string_view format_as(WorkerState ws) {

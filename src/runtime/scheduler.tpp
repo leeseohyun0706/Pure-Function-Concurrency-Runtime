@@ -18,34 +18,36 @@ void Scheduler<Policy>::exportTrace(std::ostream &out) {
             for (auto& event: worker->records())
                 events.push_back(event);
         }
-
         exporter.exportTrace(std::span<const TraceEvent>(events), out);
     }
 }
 
 
 template<Policiable Policy>
-void Scheduler<Policy>::seal(TaskRawPtr task) {
+void Scheduler<Policy>::seal(TaskRawPtr& task) {
     task->seal<Policy>(_policy);
 }
 
-
 template<Policiable Policy>
 RuntimeStatsSnapshot Scheduler<Policy>::stats_snapshot() const {
-    if (_executionContext.control.state() != SchedulerState::Stopped)
-        throw std::logic_error(
-            "Stats can only be collected after shutdown"
-        );
+    if constexpr (Policy::stats_enable) {
+        if (_executionContext.control.state() != SchedulerState::Stopped)
+            throw std::logic_error(
+                "Stats can only be collected after shutdown"
+            );
 
-    RuntimeStatsSnapshot result;
+        RuntimeStatsSnapshot result;
 
-    result.scheduler = _executionContext.stats.snapshot();
-    result.workers.reserve(_workers.size());
+        result.scheduler = _executionContext.stats.snapshot();
+        result.workers.reserve(_workers.size());
 
-    for (const auto& worker : _workers) {
-        result.workers.push_back(worker->stats());
+        for (const auto& worker : _workers) {
+            result.workers.push_back(worker->stats());
+        }
+        return result;
+    } else {
+        return {};
     }
-    return result;
 }
 
 
@@ -84,7 +86,7 @@ void Scheduler<Policy>::shutdown() {
     stop_request();
     join_worker();
 
-    if constexpr (Policy::logging_enable) {
+    if constexpr (Policy::logging_enable && Policy::stats_enable) {
         const auto scheduler_stats = _executionContext.stats.snapshot();
 
         FFF_LOG_INFO(_logger, "shutdown in {:.3}s    submitted={} completed={} skipped={} failed={}",
@@ -113,12 +115,11 @@ void Scheduler<Policy>::shutdown() {
 
 
 template<Policiable Policy>
-void Scheduler<Policy>::stop_request()  {
+void Scheduler<Policy>::stop_request() noexcept {
     for (auto& worker : _workers) {
         worker->stop_request();
     }
     _executionContext.signal.notify_all();
-
 }
 
 
@@ -131,7 +132,7 @@ void Scheduler<Policy>::join_worker() const {
 
 
 template<Policiable Policy>
-Scheduler<Policy>::Scheduler(LoggingContext &loggingContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
+Scheduler<Policy>::Scheduler(decltype(_loggingContext) loggingContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
     : _config(config),
     _loggingContext(loggingContext),
     _logger(loggingContext.make("runtime.scheduler")),
@@ -151,5 +152,6 @@ Scheduler<Policy>::Scheduler(LoggingContext &loggingContext, SchedulerConfigurat
 
 template<Policiable Policy>
 Scheduler<Policy>::~Scheduler() {
-    if (_executionContext.control.state() != SchedulerState::Stopped) shutdown();
+    if (_executionContext.control.state() != SchedulerState::Stopped)
+        shutdown();
 }

@@ -27,18 +27,18 @@ private:
 
 
     SchedulerConfiguration& _config;
-    LoggingContext &_loggingContext;
 
-    Logger& _logger;
+    [[no_unique_address]] std::conditional_t<Policy::logging_enable, LoggingContext&, DisabledLoggingContext> _loggingContext;
+    [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
 
     SchedulerPolicy<Policy> _policy;
 
-    void stop_request() ;
+    void stop_request() noexcept;
     void join_worker() const;
 
 public:
 
-    explicit Scheduler(LoggingContext& loggingContext, SchedulerConfiguration& config, TracingConfiguration& tracing);
+    explicit Scheduler(decltype(_loggingContext) loggingContext, SchedulerConfiguration& config, TracingConfiguration& tracing);
     ~Scheduler();
 
     void start();
@@ -46,8 +46,8 @@ public:
 
     void exportTrace(std::ostream& out);
 
-    void seal(TaskRawPtr task);
-    void admit() { _executionContext.control.admit(); }
+    void seal(TaskRawPtr& task);
+    void admit() noexcept { _executionContext.control.admit(); }
 
 
     RuntimeStatsSnapshot stats_snapshot() const;

@@ -56,6 +56,11 @@ void BM_Runtime (
     state.SetItemsProcessed(total_processed);
     accumulator.add(runtime.stats_snapshot());
     accumulator.publish(state);
+
+    state.counters["tasks_count"] = params.params.task_count;
+    state.counters["complexity"] = params.params.complexity;
+    state.counters["workers"] = params.workers;
+    state.counters["spins"] = params.spins;
 }
 
 #endif //CONCAL_RUNTIME_RUNNER_H

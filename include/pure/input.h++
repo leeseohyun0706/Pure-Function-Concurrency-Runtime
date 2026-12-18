@@ -2,8 +2,10 @@
 
 #ifndef CONCAL_INPUT_H
 #define CONCAL_INPUT_H
-#include <variant>
 #include <pure/output_ref.h++>
+
+#include <variant>
+#include <memory>
 
 template<typename T>
 class Input {

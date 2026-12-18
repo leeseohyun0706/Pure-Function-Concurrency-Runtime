@@ -4,7 +4,6 @@
 #include <atomic>
 #include <span>
 
-#define CHASE_LEV_DEQUE_CACHE_LINE 128
 /*
  *
  * Memory Order in C++ Standard Library
@@ -30,7 +29,7 @@
  */
 template<
     typename T,
-    size_t Alignment = CHASE_LEV_DEQUE_CACHE_LINE // Cache line alignment
+    size_t Alignment = 128 // Cache line alignment
 >
 class ChaseLevDeque {
     static_assert(std::is_trivially_copyable_v<T>);
@@ -46,13 +45,8 @@ class ChaseLevDeque {
 
     public:
 
-        explicit Ring(const std::size_t capacity) : _capacity(capacity), _slots(nullptr) {
-            // Ensure N<2 and (N & (N - 1)) != 0
-            // 4 = 100b, 8 = 1000b, 16 = 10000b
-            // N = 8 -> 1000b
-            // N - 1 = 7 -> 0111b
-            // N & (N - 1) = 8 & 7 = 1000b & 0111b = 0000b
-
+        explicit Ring(const std::size_t capacity)
+        : _capacity(capacity), _slots(nullptr) {
             if (_capacity < 2 || (_capacity & (_capacity - 1)) != 0)
                     throw std::invalid_argument("Capacity must be a power of two >= 2");
             _slots = std::make_unique<std::atomic<T>[]>(_capacity);

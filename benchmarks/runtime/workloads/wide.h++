@@ -11,16 +11,16 @@ struct WideWorkload {
     WorkloadParameters params;
 
     template<typename RuntimeT>
-    auto setup(RuntimeT& rt) { return rt.func_register(busy_work); }
+    auto setup(RuntimeT& rt) {
+        return rt.func_register(busy_work);
+    }
 
     template<typename RuntimeT, typename Fn>
     WorkloadResult run(RuntimeT& runtime, const Fn& fn) {
-        std::vector<OutputRef<uint64_t>> outputs;
-        outputs.reserve(params.task_count);
 
-        for (size_t i = 0; i < params.task_count; ++i) {
-            outputs.push_back(runtime.invoke(fn, i + 1, params.complexity));
-        }
+        auto outputs = util::map_range(0, params.task_count, [&](size_t i) {
+           return runtime.invoke(fn, i + 1, params.complexity);
+        });
 
         for (auto& output : outputs) {
             auto value = *output;

@@ -17,7 +17,7 @@ private:
     std::atomic<uint64_t> _outstanding{0};
 public:
 
-    void admit() {
+    void admit() noexcept {
         _outstanding.fetch_add(1, std::memory_order_release);
         auto s = _state.load(std::memory_order_acquire);
 
@@ -43,7 +43,6 @@ public:
     }
 
     void wait_until_drained() noexcept {
-
         auto expected = SchedulerState::Running;
 
         if (!_state.compare_exchange_strong(expected, SchedulerState::Draining, std::memory_order_seq_cst))

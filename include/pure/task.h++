@@ -4,13 +4,14 @@
 
 #ifndef CONCAL_TASK_H
 #define CONCAL_TASK_H
-#include <functional>
-#include "pure/input.h++"
-#include "func.h++"
-#include "id.h++"
-#include "aliases.h++"
-#include <pure/detail/successor_list.h++>
+#include <pure/input.h++>
+#include <pure/func.h++>
+// #include <pure/id.h++>
+// #include <pure/aliases.h++>
+// #include <pure/detail/successor_list.h++>
+
 #include <utility>
+// #include <functional>
 
 using SlotType = size_t;
 
@@ -93,9 +94,9 @@ public:
     virtual ExecResult execute() = 0; // Execute the task function and return its value or error.
 
 
-    void complete(auto& scheduler);
+    void complete(auto& scheduler) noexcept;
 
-    void depends_on(SuccessorList& successors, EdgeNode& node);
+    void depends_on(SuccessorList& successors, EdgeNode& node) noexcept;
     TaskId taskId() const { return _taskId; }
 
     template<typename Policy>

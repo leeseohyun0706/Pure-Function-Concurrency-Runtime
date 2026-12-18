@@ -4,7 +4,7 @@
 #include <pure/logging/logger.h++>
 
 // Set task as complete
-void Task::complete(auto& scheduler)  {
+void Task::complete(auto& scheduler) noexcept {
     successors().close_and_visit(
       [&scheduler] (Task& child) noexcept {
             child.resolve_dependency(scheduler);
@@ -14,14 +14,12 @@ void Task::complete(auto& scheduler)  {
 
 // Parent is a targeted input dependency that needs to connect with node.
 // Thus, depends_on() connects parent's successor with node
-inline void Task::depends_on(SuccessorList &successors, EdgeNode &node) {
-
+inline void Task::depends_on(SuccessorList &successors, EdgeNode &node) noexcept {
     node.child = this;
 
     _pending.fetch_add(1, std::memory_order_relaxed);
 
     // Put node indicating child into the parent's successor.
-
     if (!successors.try_attach(node)) {
         _pending.fetch_sub(1, std::memory_order_acq_rel);
     }

@@ -3,9 +3,8 @@
 #ifndef CONCAL_OUTPUT_REF_H
 #define CONCAL_OUTPUT_REF_H
 
-#include <memory>
 #include <pure/detail/output_slot.h++>
-#include <pure/runtime.h++>
+#include <memory>
 
 class Task;
 

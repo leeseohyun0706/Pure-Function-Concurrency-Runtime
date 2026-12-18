@@ -1,19 +1,13 @@
 
 #ifndef CONCAL_ALIASES_H
 #define CONCAL_ALIASES_H
+#include <pure/defines.h++>
+
 #include <cstddef>
 #include <memory>
-#include <new>
 #include <span>
 
 #include <spdlog/spdlog.h>
-
-// #include "configuration.h++"
-
-#define FFF_DEFAULT_CACHE_LINE std::hardware_destructive_interference_size
-
-class Task;
-
 
 template<typename T, size_t Alignment>
 class ChaseLevDeque;
@@ -24,16 +18,15 @@ class DynamicMutexQueue;
 template<typename T, size_t Alignment>
 class MPMCQueue;
 
-
+class Task;
 using TaskRawPtr = Task*;
 using TaskOwnerPtr = std::unique_ptr<Task>;
 
+using WorkerTaskQueue = ChaseLevDeque<TaskRawPtr, kHardwareCacheLine>;
+using MPMCTaskQueue = MPMCQueue<TaskRawPtr, kHardwareCacheLine>;
 
-using WorkerTaskQueue = ChaseLevDeque<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
-using MPMCTaskQueue = MPMCQueue<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
-
-using FixedMutexTaskQueue = FixedMutexQueue<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
-using OverflowTaskQueue = DynamicMutexQueue<TaskRawPtr, FFF_DEFAULT_CACHE_LINE>;
+using FixedMutexTaskQueue = FixedMutexQueue<TaskRawPtr, kHardwareCacheLine>;
+using OverflowTaskQueue = DynamicMutexQueue<TaskRawPtr, kHardwareCacheLine>;
 
 
 // For MutexQueue and MPMCQueue
@@ -46,28 +39,53 @@ concept SchedulerQueueable = requires(QueueT queue, const T& data, T& out, std::
 };
 
 
+enum class IdleStrategy {
+  Park,         // default
+  SpinThenPark, // spin before park
+  Yield,        // use Thread Yield (For special purposes)
+};
+
+enum class StealingMode {
+  Disabled,
+  Single,
+  Bulk
+};
+
+enum class RefillMode {
+  Single,
+  Bulk
+};
+
+enum class ShutdownMode {
+  Drain, // Wait until all tasks completed.
+  Cancel
+};
+
+
 template<typename Policy>
 concept Policiable = requires
 {
   typename Policy::InjectionQueueT;
 
-  { Policy::stealing_mode };
-  { Policy::refill_mode };
+  typename std::integral_constant<IdleStrategy, Policy::idle_strategy>;
+  typename std::integral_constant<ShutdownMode, Policy::shutdown_mode>;
+  typename std::integral_constant<RefillMode, Policy::refill_mode>;
+  typename std::integral_constant<StealingMode, Policy::stealing_mode>;
 
   // Whereas these enable options can be controlled by LoggingConfiguration basically given by environment variables,
   // those constraints remove compile-time codes operating logging, stats, and tracing.
   { Policy::logging_enable } -> std::same_as<const bool&>;
   { Policy::stats_enable } -> std::same_as<const bool&>;
   { Policy::tracing_enable } -> std::same_as<const bool&>;
+
+  typename std::integral_constant<unsigned, Policy::injection_queue_capacity>;
 };
 
 
-using Logger = class spdlog::logger;
-
+using Logger = spdlog::logger;
 
 template<Policiable Policy>
 class Worker;
-
 template<Policiable Policy>
 class Scheduler;
 template<Policiable Policy>
@@ -77,7 +95,7 @@ struct WorkerExecutionContext;
 class WorkerSignal;
 class SchedulerStats;
 
-template<typename Policy>
+template<Policiable Policy>
 using WorkerOwnerPtr = std::unique_ptr<Worker<Policy>>;
 
 #endif //CONCAL_ALIASES_H

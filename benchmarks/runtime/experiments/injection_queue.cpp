@@ -12,7 +12,6 @@ using MutexInjection = BenchmarkPolicy<
     FixedMutexTaskQueue
 >;
 
-
 BENCHMARK_TEMPLATE(BM_Runtime, MPMCInjection, WideWorkload)
     ->Apply(StandardArguments)
     ->UseRealTime();

@@ -2,27 +2,7 @@
 #ifndef CONCAL_POLICY_CONFIGURATION_H
 #define CONCAL_POLICY_CONFIGURATION_H
 
-enum class IdleStrategy {
-    Park,         // default
-    SpinThenPark, // spin before park
-    Yield,        // use Thread Yield (For special purposes)
-};
-
-enum class StealingMode {
-    Disabled,
-    Single,
-    Bulk
-};
-
-enum class RefillMode {
-    Single,
-    Bulk
-};
-
-enum class ShutdownMode {
-    Drain, // Wait until all tasks completed.
-    Cancel
-};
+#include <pure/aliases.h++>
 
 
 // Compile-time policy-based configuration
