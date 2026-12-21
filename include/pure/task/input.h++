@@ -2,7 +2,7 @@
 
 #ifndef CONCAL_INPUT_H
 #define CONCAL_INPUT_H
-#include <pure/output_ref.h++>
+#include <pure/task/output_ref.h++>
 
 #include <variant>
 #include <memory>

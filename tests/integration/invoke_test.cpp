@@ -4,19 +4,19 @@
 
 #include "math_fixture.h++"
 #include "pure/runtime.h++"
-#include "workloads/dag_builder.h++"
 
 
 TEST_P(RuntimeMatrixFixture, TaskIndependency) {
     const auto n = GetParam().task_count;
 
-    auto square = runtime->func_register(
+    const auto square = runtime->func_register(
         [](size_t x) {
             return x * x;
         }
     );
 
     runtime->start();
+
     auto outputs = util::map_range(0, n, [&](size_t i) {
         return runtime->invoke(square, i);
     });
@@ -33,7 +33,8 @@ TEST_P(RuntimeMatrixFixture, TaskIndependency) {
 TEST_P(RuntimeMatrixFixture, IndependentTasksReturnCorrectValue) {
     const auto count = GetParam().task_count;
 
-    auto square = runtime->func_register([](double x) { return x * x; });
+    const auto square = runtime->func_register([](double x) { return x * x; });
+
     runtime->start();
     auto outputs = util::map_range(0, count, [&](size_t i) {
         return runtime->invoke(square, static_cast<double>(i));
@@ -135,31 +136,29 @@ TEST_F(DoubleFixture, MonteCarloReduction) {
     std::mt19937_64 gen(seed);
     std::uniform_real_distribution<double> dist(-1.0, 1.0);
 
-    std::vector<OutputRef<uint64_t>> outputs;
-    uint64_t expected = 0;
 
     auto calc = runtime.func_register(
         [](double x, double y) -> uint64_t {
-            return x * x + y * y <= 1.0 ? 1 : 0;
-            }
-            );
+                return x * x + y * y <= 1.0 ? 1 : 0;
+            });
 
     auto sum = runtime.func_register(
             [](uint64_t a, uint64_t b) { return a + b; }
     );
 
+    uint64_t expected = 0;
+
     runtime.start();
 
-    for (long long i = 0; i < N; ++i) {
+    auto outputs = util::map_range(0, N, [&](uint64_t i) {
         double x = dist(gen);
         double y = dist(gen);
-        outputs.push_back(runtime.invoke(calc, x, y));
         expected += (x * x + y * y <= 1.0);
-    }
+        return runtime.invoke(calc, x, y);
+    });
+    const auto result = util::reduce(runtime, sum, outputs);
 
-    const auto result = test::dag::reduce(runtime, sum, outputs);
-
-    EXPECT_EQ(*result.wait_and_get(), expected);
+    EXPECT_EQ(*result, expected);
 }
 
 

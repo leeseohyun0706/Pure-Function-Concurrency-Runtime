@@ -18,7 +18,7 @@ private:
 
     template<typename U>
     friend class Input;
-    template<typename F, typename ...Args>
+    template<typename Allocator, typename F, typename ...Args>
     friend class PureFuncTask;
 
     const auto& slot() const noexcept { return _slot; }

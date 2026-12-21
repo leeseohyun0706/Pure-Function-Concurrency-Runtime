@@ -1,14 +1,14 @@
 #pragma once
 
-#include "pure/runtime.h++"
-#include "scheduler.h++"
+#include <pure/runtime.h++>
+#include <pure/scheduler/scheduler.h++>
 #include "pure/defines.h++"
 
 template<Policiable Policy>
 Runtime<Policy>::Runtime(const RuntimeConfiguration &config)
     : _runtimeConfig(config),
     _loggingContext(config.logging),
-    _scheduler(_loggingContext, _runtimeConfig.scheduler, _runtimeConfig.tracing),
+    _scheduler(_loggingContext, _runtimeConfig.scheduler, _runtimeConfig.tracing, _taskAllocator),
     _logger(_loggingContext.make("runtime"))
 {
 }

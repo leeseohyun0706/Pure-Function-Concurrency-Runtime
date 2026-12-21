@@ -27,13 +27,13 @@ target_include_directories(concal_concurrency
 
 
 add_library(concal STATIC
-        src/runtime/scheduler.tpp
-        src/runtime/schedulerpolicy.tpp
-        include/pure/detail/task.tpp
-        src/runtime/worker.tpp
+        include/pure/scheduler/scheduler.tpp
+        include/pure/scheduler/schedulerpolicy.tpp
+        include/pure/task/task.tpp
+        include/pure/worker/worker.tpp
         src/tracing/trace_recorder.cpp
         src/tracing/trace_exporter.cpp
-        src/runtime/runtime.tpp
+        include/pure/runtime.tpp
 )
 
 target_compile_features(concal PUBLIC cxx_std_20)

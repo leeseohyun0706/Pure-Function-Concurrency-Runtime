@@ -4,7 +4,7 @@
 #include <memory>
 #include <span>
 
-#include "concurrency/spsc_queue.h++"
+#include "pure/concurrency/spsc_queue.h++"
 
 template<typename T>
 class FixedAppendOnlyBuffer {

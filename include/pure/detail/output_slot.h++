@@ -6,7 +6,7 @@
 #include <exception>
 #include <atomic>
 #include <optional>
-#include "successor_list.h++"
+#include <pure/task/successor_list.h++>
 #include "wait_context.h++"
 
 template<typename T>

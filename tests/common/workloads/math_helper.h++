@@ -3,7 +3,7 @@
 #define CONCAL_MATH_HELPER_H
 #include <cmath>
 
-#include <pure/func.h++>
+#include <pure/task/func.h++>
 #include <pure/runtime.h++>
 #include "dual.h++"
 

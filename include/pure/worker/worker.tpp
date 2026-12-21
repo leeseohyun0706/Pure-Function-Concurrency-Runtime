@@ -80,13 +80,13 @@ void Worker<Policy>::task_run(TaskRawPtr task) {
 }
 
 template<Policiable Policy>
-TaskOwnerPtr Worker<Policy>::find_task() {
+TaskOwnerPtr<typename Policy::TaskAllocatorT> Worker<Policy>::find_task() {
 
     TaskRawPtr raw;
 
     // Try pop from local queue and global queue
     if (_policy.try_find_task(raw, _deque)) {
-        return TaskOwnerPtr{raw};
+        return TaskOwnerPtr<typename Policy::TaskAllocatorT>{raw, TaskDeleter{&_allocator}};
     }
 
     if constexpr (Policy::stealing_mode != StealingMode::Disabled) {
@@ -106,7 +106,7 @@ TaskOwnerPtr Worker<Policy>::find_task() {
             if constexpr (Policy::tracing_enable)
                 _tracer.steal_successes(raw->taskId());
 
-            return TaskOwnerPtr{raw};
+            return TaskOwnerPtr<typename Policy::TaskAllocatorT>{raw, TaskDeleter{&_allocator}};
         }
 
         if constexpr (Policy::tracing_enable)
@@ -159,7 +159,7 @@ void Worker<Policy>::run() {
 
     spdlog::stopwatch sw;
 
-        // As long as atomic variable _is_stopped is false (Use acquire to read released value).
+    // As long as atomic variable _is_stopped is false (Use acquire to read released value).
     while (true) {
 
         // Store wakeEpoch because it could change (new wakeup) during trying pop and steal.

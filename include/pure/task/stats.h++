@@ -11,7 +11,6 @@ struct SchedulerStatsSnapshot {
     uint64_t failed;
 };
 
-
 struct WorkerStatsSnapshot {
     uint64_t taskExecuted;
     uint64_t stealAttempts;
@@ -26,4 +25,5 @@ struct RuntimeStatsSnapshot {
     SchedulerStatsSnapshot scheduler;
     std::vector<WorkerStatsSnapshot> workers;
 };
+
 #endif //CONCAL_STATS_H

@@ -2,12 +2,12 @@
 #ifndef CONCAL_SCHEDULERPOLICY_H
 #define CONCAL_SCHEDULERPOLICY_H
 
-#include <pure/task.h++>
+#include <pure/task/task.h++>
 #include <pure/configuration.h++>
 #include <pure/aliases.h++>
 
-#include "concurrency/mpmc_queue.h++"
-#include "concurrency/mutex_queue.h++"
+#include "pure/concurrency/mpmc_queue.h++"
+#include "pure/concurrency/mutex_queue.h++"
 
 #include <spdlog/spdlog.h>
 #include <span>
@@ -101,7 +101,7 @@ public:
     [[deprecated("recommend to use logger in its member")]]
     Logger& spdlog_for_caller();
 
-    Logger& logger() const noexcept { return _logger; }
+    [[nodiscard]] Logger& logger() const noexcept { return _logger; }
 };
 
 #include "schedulerpolicy.tpp"

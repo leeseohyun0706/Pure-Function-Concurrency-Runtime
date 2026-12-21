@@ -2,8 +2,6 @@
 #ifndef CONCAL_ALIASES_H
 #define CONCAL_ALIASES_H
 #include <pure/defines.h++>
-
-#include <cstddef>
 #include <memory>
 #include <span>
 
@@ -20,7 +18,12 @@ class MPMCQueue;
 
 class Task;
 using TaskRawPtr = Task*;
-using TaskOwnerPtr = std::unique_ptr<Task>;
+
+template<typename Allocator>
+struct TaskDeleter;
+
+template<typename Allocator>
+using TaskOwnerPtr = std::unique_ptr<Task, TaskDeleter<Allocator>>;
 
 using WorkerTaskQueue = ChaseLevDeque<TaskRawPtr, kHardwareCacheLine>;
 using MPMCTaskQueue = MPMCQueue<TaskRawPtr, kHardwareCacheLine>;
@@ -66,6 +69,7 @@ template<typename Policy>
 concept Policiable = requires
 {
   typename Policy::InjectionQueueT;
+  typename Policy::TaskAllocatorT;
 
   typename std::integral_constant<IdleStrategy, Policy::idle_strategy>;
   typename std::integral_constant<ShutdownMode, Policy::shutdown_mode>;
@@ -74,9 +78,9 @@ concept Policiable = requires
 
   // Whereas these enable options can be controlled by LoggingConfiguration basically given by environment variables,
   // those constraints remove compile-time codes operating logging, stats, and tracing.
-  { Policy::logging_enable } -> std::same_as<const bool&>;
-  { Policy::stats_enable } -> std::same_as<const bool&>;
-  { Policy::tracing_enable } -> std::same_as<const bool&>;
+  typename std::integral_constant<bool, Policy::logging_enable>;
+  typename std::integral_constant<bool, Policy::stats_enable>;
+  typename std::integral_constant<bool, Policy::tracing_enable>;
 
   typename std::integral_constant<unsigned, Policy::injection_queue_capacity>;
 };

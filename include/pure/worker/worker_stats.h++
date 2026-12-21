@@ -2,8 +2,7 @@
 #ifndef CONCAL_WORKER_STATS_H
 #define CONCAL_WORKER_STATS_H
 
-#include <pure/stats.h++>
-#include <pure/defines.h++>
+#include <pure/task/stats.h++>
 
 class alignas(kHardwareCacheLine) WorkerStats {
     private:
@@ -49,7 +48,7 @@ class alignas(kHardwareCacheLine) WorkerStats {
         _totalExecutionNs = ns;
     }
 
-    Snapshot snapshot() const noexcept {
+    [[nodiscard]] Snapshot snapshot() const noexcept {
         return Snapshot{
             _taskExecuted,
             _stealAttempts,

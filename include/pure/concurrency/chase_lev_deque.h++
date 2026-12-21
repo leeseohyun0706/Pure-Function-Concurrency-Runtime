@@ -59,7 +59,7 @@ class ChaseLevDeque {
         Ring(const Ring&) = delete;
         Ring& operator=(const Ring&) = delete;
 
-        size_t capacity() const noexcept { return _capacity; }
+        [[nodiscard]] size_t capacity() const noexcept { return _capacity; }
 
         T read(std::int64_t index) const noexcept {
             return _slots[static_cast<std::size_t>(index) & (_capacity-1)].load(std::memory_order_acquire);

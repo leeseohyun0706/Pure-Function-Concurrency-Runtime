@@ -145,7 +145,7 @@ int main() {
 Instead of paying for runtime branches in hot paths, policies select queue types and execution strategies
 at compile time, allowing it to run controlled A/B benchmarks without runtime overhead from configuration branches.
 
-Define a struct that inherits from `PolicyConfiguration` and override only the members its runtime want to change.
+Define a struct that inherits from `PolicyConfiguration` and override only the members its runtime wants to change.
 
 ```c++
 #include <pure/runtime.h++>
@@ -182,16 +182,22 @@ int main() {
 | `idle_strategy`            | `IdleStrategy::Park` (default)<br/>`IdleStrategy::Yield`<br/>`IdleStrategy::SpinThenPark` | Worker behavior when no local, global, or stolen tasks are available |
 | `stealing_mode`            | `StealingMode::Bulk` (default)<br/>`StealingMode::Single`<br/>`StealingMode::Disabled`    | Work-stealing behavior across worker deques                          |
 | `refill_mode`              | `RefillMode::Bulk` (default)<br/>`RefillMode::Single`                                     | How workers refill from the global injection queue                   |
-
+| `logging_enable`           | `bool`                                                                                    |                                                                      |
+| `tracing_enable`           | `bool`                                                                                    |                                                                      |
+| `stats_enable`             | `bool`                                                                                    |                                                                      |
 
 ## TODO
 
+- Test
+  - [X] Create concurrency transfer tests for ChaseLevDeque and MPMCQueue
+  - [ ] Create concurrency transfer tests for MutexQueue
 - Benchmark 
   - [ ] std::unique_ptr allocation vs thread-safe memory pool allocation
   - [ ] Cache-Line benchmark with full runtime integration
   - [ ] Create custom Benchmark metadata structure in the produced json
   - [X] Use a state.counters for writing stats
   - [ ] Create analyzing process in benchmark python script
+  - [ ] Benchmark between lock-free queue and mutex queue
  - Build
    - [ ] Parameterize compiler's macros
    - [ ] Write build automation scripts

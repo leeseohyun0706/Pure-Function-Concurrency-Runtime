@@ -1,6 +1,5 @@
 
 #include "math_fixture.h++"
-#include "workloads/dag_builder.h++"
 
 TEST_P(DualParamFixture, MassiveDAG) {
     const auto N = GetParam();
@@ -21,7 +20,7 @@ TEST_P(DualParamFixture, MassiveDAG) {
         return runtime.invoke(fn, x, i);
     });
 
-    auto value = test::dag::reduce(runtime, math.add, results);
+    auto value = util::reduce(runtime, math.add, results);
 
 
     EXPECT_NEAR(value.wait_and_get()->value, 0.0, 1e-10); // Given inaccuracy of floating-point in double type, I use EXPECT_NEAR
@@ -29,20 +28,15 @@ TEST_P(DualParamFixture, MassiveDAG) {
 
 }
 
-
-
 Dual testFunc(Dual x) {
     return Dual::mul(Dual::add(Dual::pow(x, 2), Dual::sin(x)), Dual::add(Dual::exp(x), Dual::pow(x, 3)));
 }
-
-
 
 TEST_P(DualParamFixture, DiffTests) {
 
     runtime.start();
 
     auto results = util::map_range(0, GetParam(), [&](size_t i) {
-
         Dual x{i * 0.01};
         auto x_pow_2 = runtime.invoke(math.pow, x, 2);
         auto sin_x = runtime.invoke(math.sin, x);

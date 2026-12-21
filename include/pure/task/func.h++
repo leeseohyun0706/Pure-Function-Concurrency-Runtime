@@ -41,10 +41,6 @@ public:
 
 };
 
-
-
-
-
 // Type Deduction Specialization
 template <typename R, typename... Args>
 PureFunc(FuncId, R(*)(Args...)) -> PureFunc<R(Args...)>;

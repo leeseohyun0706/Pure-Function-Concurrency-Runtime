@@ -4,43 +4,60 @@
 #define CONCAL_RUNTIME_H
 #include <pure/logging/logger.h++>
 #include <pure/configuration.h++>
-#include <pure/task.h++>
+#include <pure/task/task.h++>
 
 #include <pure/aliases.h++>
-#include <pure/stats.h++>
+#include <pure/task/stats.h++>
 #include <pure/func_registry.h++>
+
+
+template<typename Allocator>
+struct TaskDeleter {
+    Allocator* allocator;
+
+    void operator()(Task* task) const noexcept {
+        task->destroy(allocator);
+    }
+};
+
 
 template<Policiable Policy = PolicyConfiguration>
 class Runtime {
 private:
-
-    RuntimeConfiguration _runtimeConfig;
-
-    [[no_unique_address]] std::conditional_t<Policy::logging_enable, LoggingContext, DisabledLoggingContext> _loggingContext;
-    Scheduler<Policy> _scheduler;
     IdGenerator<FuncId> _funcIdGenerator;
     IdGenerator<TaskId> _taskIdGenerator;
 
+    RuntimeConfiguration _runtimeConfig;
     FuncRegistry _funcRegistry;
 
+    [[no_unique_address]] std::conditional_t<Policy::logging_enable, LoggingContext, DisabledLoggingContext> _loggingContext;
+    Scheduler<Policy> _scheduler;
+
     [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
+    Policy::TaskAllocatorT _taskAllocator;
 
     void admit() noexcept;
+
+    /// call _scheduler->seal(task)
     void seal(TaskRawPtr& task);
 
     template<typename R, typename... Params, typename... Args>
-    static auto create_task(
+    auto create_task(
         TaskId id,
         const PureFunc<R(Params...)>& fn,
         Args&&... args
     ) {
         // By using std::decay_t, it removes 'const' or '&' stuffs in the type and put a pointer type.
-        using TaskType = PureFuncTask<R(Params...), std::decay_t<Params>...>;
-        return std::make_unique<TaskType>(id, fn, args...);
+        using TaskType = PureFuncTask<typename Policy::TaskAllocatorT, R(Params...), std::decay_t<Params>...>;
+        // return std::make_unique<TaskType>(id, fn, args...);
+        return std::unique_ptr<TaskType, TaskDeleter<typename Policy::TaskAllocatorT>>(
+            _taskAllocator.template create<TaskType>(id, fn, std::forward<Args>(args)...),
+            TaskDeleter{&_taskAllocator}
+        );
     }
 
     template<typename R, typename TaskT>
-    static OutputRef<R> make_output_ref(const std::unique_ptr<TaskT>& task) {
+    static OutputRef<R> make_output_ref(const std::unique_ptr<TaskT, TaskDeleter<typename Policy::TaskAllocatorT>>& task) {
         return OutputRef<R>{task->output()};
     }
 
@@ -109,8 +126,40 @@ namespace util {
         return results;
     }
 
+    // Get reduced one output ref
+    template<typename T, typename F, typename Policy>
+    OutputRef<T> reduce(
+        Runtime<Policy>& runtime,
+        const F& operation,
+        std::vector<OutputRef<T>> inputs
+    ) {
+        if (inputs.empty())
+            throw std::invalid_argument("Empty reduction");
+
+
+        while (inputs.size() > 1) {
+
+            std::vector<OutputRef<T>>  nexts;
+
+            nexts.reserve((inputs.size() + 1) / 2);
+            for (size_t i = 0; i < inputs.size(); i += 2) {
+                if (i + 1 < inputs.size()) {
+                    nexts.push_back(
+                        runtime.invoke(operation, inputs[i], inputs[i + 1])
+                    );
+                }else {
+                    nexts.push_back(inputs[i]);
+                }
+            }
+
+            inputs = std::move(nexts);
+        }
+
+        return std::move(inputs.front());
+    }
+
 }
 
-#include "runtime/runtime.tpp"
+#include "runtime.tpp"
 
 #endif //CONCAL_RUNTIME_H

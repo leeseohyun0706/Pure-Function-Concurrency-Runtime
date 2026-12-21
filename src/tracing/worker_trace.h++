@@ -4,7 +4,7 @@
 #define CONCAL_WORKER_TRACE_H
 
 
-#include "concurrency/spsc_queue.h++"
+#include <pure/concurrency/spsc_queue.h++>
 #include <pure/configuration.h++>
 #include <pure/id.h++>
 #include "tracing/trace_recorder.h++"

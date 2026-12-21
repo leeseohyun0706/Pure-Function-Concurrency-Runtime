@@ -4,11 +4,14 @@
 
 #include <pure/aliases.h++>
 
+#include "allocator.h++"
+
 
 // Compile-time policy-based configuration
 struct PolicyConfiguration {
 
   using InjectionQueueT = FixedMutexTaskQueue;
+  using TaskAllocatorT = DefaultAllocator;
 
   static constexpr auto idle_strategy = IdleStrategy::Park;
   static constexpr auto stealing_mode = StealingMode::Bulk;

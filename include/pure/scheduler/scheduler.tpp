@@ -1,7 +1,7 @@
 #pragma once
 
 #include "scheduler.h++"
-#include "runtime/worker.h++"
+#include <pure/worker/worker.h++>
 #include <spdlog/stopwatch.h>
 #include <pure/logging/logger.h++>
 #include "tracing/trace_exporter.h++"
@@ -132,11 +132,12 @@ void Scheduler<Policy>::join_worker() const {
 
 
 template<Policiable Policy>
-Scheduler<Policy>::Scheduler(decltype(_loggingContext) loggingContext, SchedulerConfiguration &config, TracingConfiguration& tracing)
+Scheduler<Policy>::Scheduler(decltype(_loggingContext) loggingContext, SchedulerConfiguration &config, TracingConfiguration& tracing, typename Policy::TaskAllocatorT& alloc)
     : _config(config),
     _loggingContext(loggingContext),
     _logger(loggingContext.make("runtime.scheduler")),
-    _policy(_workers, _config, _executionContext, loggingContext.make("runtime.scheduler.policy"))
+    _policy(_workers, _config, _executionContext, loggingContext.make("runtime.scheduler.policy")),
+    _allocator(alloc)
     {
 
     auto origin = TraceRecorder::Clock::now();
@@ -146,7 +147,7 @@ Scheduler<Policy>::Scheduler(decltype(_loggingContext) loggingContext, Scheduler
         _workers.push_back(std::make_unique<Worker<Policy>>(
             w_id, _policy, origin,
             _loggingContext.make("runtime.scheduler.worker_" + std::to_string(w_id._value)),
-            _config.worker, tracing, _executionContext));
+            _config.worker, tracing, _executionContext, _allocator));
     }
 }
 

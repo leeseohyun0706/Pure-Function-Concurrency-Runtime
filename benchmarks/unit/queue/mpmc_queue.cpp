@@ -53,7 +53,6 @@ static void BM_ConcurrentTransfer(benchmark::State& state)
             benchmark::ThreadGroup{producers, produce},
             benchmark::ThreadGroup{consumers, consume}
           );
-
         state.SetIterationTime(secs);
     }
 

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "schedulerpolicy.h++"
-#include "execution_context.h++"
-#include "worker.h++"
+#include <pure/worker/execution_context.h++>
+#include <pure/worker/worker.h++>
 
 #include <pure/defines.h++>
 

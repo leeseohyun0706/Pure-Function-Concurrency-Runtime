@@ -7,10 +7,10 @@
 
 #include <pure/aliases.h++>
 #include <pure/configuration.h++>
-#include <pure/task.h++>
+#include <pure/task/task.h++>
 
-#include "runtime/worker_stats.h++"
-#include "concurrency/chase_lev_deque.h++"
+#include "worker_stats.h++"
+#include <pure/concurrency/chase_lev_deque.h++>
 #include "tracing/worker_trace.h++"
 
 
@@ -21,19 +21,16 @@ enum class WorkerState {
     Stopped
 };
 
-
 struct DisabledTracing {
     explicit DisabledTracing(TracingConfiguration&, WorkerId, TraceRecorder::Clock::time_point) noexcept {}
 };
 
-/*
- * Worker executes its tasks included in chase-lev deque on its own thread.
- */
+
 template<Policiable Policy>
 class Worker {
 private:
 
-    WorkerConfiguration _config;
+    WorkerConfiguration& _config;
     WorkerId _workerId;
     WorkerStats _stats;
     WorkerTaskQueue _deque;
@@ -48,9 +45,10 @@ private:
     [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
 
     WorkerExecutionContext& _context;
+    Policy::TaskAllocatorT& _allocator;
 
     ///> return a task from a whole finding process (if a result is tasks, it returns a first found task).
-    TaskOwnerPtr find_task();
+    TaskOwnerPtr<typename Policy::TaskAllocatorT> find_task();
 
     ///> block the worker thread until wake signal is received
     void park(uint64_t epoch);
@@ -73,9 +71,10 @@ public:
         SchedulerPolicy<Policy>& policy,
         TraceRecorder::Clock::time_point origin,
         decltype(_logger) logger,
-        const WorkerConfiguration& config,
+        WorkerConfiguration& config,
         TracingConfiguration& tracingConfig,
-        WorkerExecutionContext &context
+        WorkerExecutionContext &context,
+        Policy::TaskAllocatorT& allocator
     ) :
     _config(config),
     _workerId(workerId),
@@ -83,7 +82,8 @@ public:
     _policy(policy),
     _tracer(tracingConfig, workerId, origin),
     _logger(logger),
-    _context(context)
+    _context(context),
+    _allocator(allocator)
     {
     }
 

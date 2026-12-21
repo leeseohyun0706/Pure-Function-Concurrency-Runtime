@@ -2,10 +2,9 @@
 #ifndef CONCAL_SCHEDULER_H
 #define CONCAL_SCHEDULER_H
 
-#include "pure/task.h++"
-#include "pure/configuration.h++"
+#include <pure/configuration.h++>
 #include "schedulerpolicy.h++"
-#include "runtime/execution_context.h++"
+#include <pure/worker/execution_context.h++>
 
 class LoggingContext;
 
@@ -32,13 +31,14 @@ private:
     [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
 
     SchedulerPolicy<Policy> _policy;
+    Policy::TaskAllocatorT& _allocator;
 
     void stop_request() noexcept;
     void join_worker() const;
 
 public:
 
-    explicit Scheduler(decltype(_loggingContext) loggingContext, SchedulerConfiguration& config, TracingConfiguration& tracing);
+    explicit Scheduler(decltype(_loggingContext) loggingContext, SchedulerConfiguration& config, TracingConfiguration& tracing, Policy::TaskAllocatorT& alloc);
     ~Scheduler();
 
     void start();

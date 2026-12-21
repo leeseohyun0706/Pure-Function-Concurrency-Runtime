@@ -10,10 +10,6 @@ struct DisabledLogger {};
 
 #define FFF_LOGGING_ENABLE 1
 
-#define FFF_STATS_BY_POLICY(...) if constexpr (Policy::stats_enable) { __VA_ARGS__ }
-#define FFF_LOGGING_BY_POLICY(...) if constexpr (Policy::logging_enable) { __VA_ARGS__ }
-#define FFF_TRACING_BY_POLICY(...) if constexpr (Policy::tracing_enable) { __VA_ARGS__ }
-
 #if FFF_LOGGING_ENABLE
 
 #define FFF_LOG_TRACE(logger, ...) \

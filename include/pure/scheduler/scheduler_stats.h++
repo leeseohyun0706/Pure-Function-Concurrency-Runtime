@@ -3,7 +3,7 @@
 #define CONCAL_SCHEDULER_STATS_H
 #include <atomic>
 #include <pure/defines.h++>
-#include <pure/stats.h++>
+#include <pure/task/stats.h++>
 
 class alignas(kHardwareCacheLine) SchedulerStats {
     private:

@@ -53,7 +53,8 @@ void BM_Runtime (
 
     runtime.shutdown();
 
-    state.SetItemsProcessed(total_processed);
+    state.SetItemsProcessed(static_cast<int64_t>(total_processed));
+
     accumulator.add(runtime.stats_snapshot());
     accumulator.publish(state);
 

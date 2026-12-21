@@ -1,7 +1,7 @@
 
 #ifndef CONCAL_FUNC_REGISTRY_H
 #define CONCAL_FUNC_REGISTRY_H
-#include <pure/func.h++>
+#include <pure/task/func.h++>
 
 #include <memory>
 #include <vector>

@@ -1,7 +1,7 @@
 #include <benchmark/benchmark.h>
 #include <cstdint>
 
-#include "chase_lev_deque.h++"
+#include "pure/concurrency/chase_lev_deque.h++"
 
 using Deque = ChaseLevDeque<uint64_t*>;
 

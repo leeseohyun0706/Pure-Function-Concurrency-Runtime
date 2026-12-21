@@ -4,12 +4,12 @@
 
 #ifndef CONCAL_TASK_H
 #define CONCAL_TASK_H
-#include <pure/input.h++>
-#include <pure/func.h++>
+#include <pure/task/input.h++>
+#include <pure/task/func.h++>
 // #include <pure/id.h++>
-// #include <pure/aliases.h++>
-// #include <pure/detail/successor_list.h++>
-
+#include <pure/aliases.h++>
+#include <pure/task/successor_list.h++>
+#include <pure/detail/allocator.h++>
 #include <utility>
 // #include <functional>
 
@@ -25,9 +25,6 @@ enum class TaskState {
     Running, ///< Task execution is in progress.
     Completed, ///< Task execution completed successfully.
     Ready, ///< Task has not been reached by a scheduler.
-    // Queued,
-    // Building,
-    // Waiting,
     Failed, ///< Task execution either failed or skipped.
 };
 
@@ -56,10 +53,6 @@ struct ExecResult {
     std::exception_ptr error;
 };
 
-/*
- * I want this Task class not to use vtable, yet it's really hard idioms in C++ that I need to implement.
- * Otherwise, I can use a fixed type function so that every task has the same argument types and return type.
- */
 /**
  * @brief Abstract execution node in the task dependency graph (DAG).
  *
@@ -84,19 +77,21 @@ protected:
     // Also, the task only runs correctly when pending is 0 (otherwise, it would occur output is not ready error).
     std::atomic<uint32_t> _pending{1};
     std::atomic<TaskState> _state{TaskState::Ready};
-
+    virtual ~Task() = default;
 public:
 
     explicit Task(const TaskId taskId) : _taskId(taskId) {}
 
     virtual SuccessorList& successors() noexcept = 0;
-    virtual ~Task() = default;
+    ///> because of invalidity of an allocator type in the Task class, erase the allocator type by using void* type.
+    virtual void destroy(void* allocator) noexcept = 0;
+
     virtual ExecResult execute() = 0; // Execute the task function and return its value or error.
 
 
     void complete(auto& scheduler) noexcept;
-
     void depends_on(SuccessorList& successors, EdgeNode& node) noexcept;
+
     TaskId taskId() const { return _taskId; }
 
     template<typename Policy>
@@ -113,18 +108,14 @@ concept InputFor = std::convertible_to<A, P> || std::same_as<std::remove_cvref_t
 
 
 
-template<typename F, typename ...Args>
+template<typename Allocator, typename F, typename ...Args>
 class PureFuncTask final : public Task {
 protected: // I would ask for c++ WHAT ACTUAL WORTH TO DISTINGUISH BETWEEN PROTECTED AND PRIVATE??? (IT ALWAYS MAKES ME CONFUSE)
 
     using R = std::invoke_result_t<F, Args...>; // Deduct a return type from FunctionType
 
-
     std::array<EdgeNode, sizeof...(Args)> _edges{}; // Each edge maps by each argument of the function
-
     PureFunc<F> _function;
-
-    // use std::decay_t for generalization.
     std::optional<std::tuple<Input<std::decay_t<Args>>...>> _inputs;
 
     // Allocate output slot independently
@@ -189,13 +180,13 @@ public:
 
     ExecResult execute() override {
         auto &inputs = _inputs.value();
-        auto state = _state.load(std::memory_order_acquire);
+        const auto state = _state.load(std::memory_order_acquire);
 
         // Task only runs when its state is Ready.
         if (state != TaskState::Ready) throw std::logic_error("Task state not ready");
 
         if (const auto error = input_error()) {
-            // If arguments have any errors, the task will be skipped.
+            // If arguments' output slots have any errors, the task will be skipped.
             return finish_error(ExecResult::Status::Skipped, error);
         }
 
@@ -224,8 +215,13 @@ public:
     }
 
     SuccessorList& successors() noexcept override { return _outputs->successors(); }
+
+    void destroy(void* allocator) noexcept override {
+        static_cast<Allocator*>(allocator)->destroy(this);
+    }
+
 };
 
-#include "detail/task.tpp"
+#include "task.tpp"
 
 #endif //CONCAL_TASK_H
