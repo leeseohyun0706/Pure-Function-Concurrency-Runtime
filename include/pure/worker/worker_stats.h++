@@ -21,6 +21,10 @@ class alignas(kHardwareCacheLine) WorkerStats {
 
     uint64_t _totalExecutionNs{0}; ///> indicate a time of whole thread running.
 
+    uint64_t _completed{0};
+    uint64_t _failed{0};
+    uint64_t _skipped{0};
+
     public:
     using Snapshot = WorkerStatsSnapshot;
 
@@ -48,6 +52,10 @@ class alignas(kHardwareCacheLine) WorkerStats {
         _totalExecutionNs = ns;
     }
 
+    void completed() noexcept { ++_completed; }
+    void failed() noexcept { ++_failed; }
+    void skipped() noexcept { ++_skipped; }
+
     [[nodiscard]] Snapshot snapshot() const noexcept {
         return Snapshot{
             _taskExecuted,
@@ -57,6 +65,9 @@ class alignas(kHardwareCacheLine) WorkerStats {
             _parkedAttempts,
             _waitReturns,
             _totalExecutionNs,
+            _completed,
+            _failed,
+            _skipped
         };
     }
 

@@ -29,6 +29,34 @@ void Scheduler<Policy>::seal(TaskRawPtr& task) {
 }
 
 template<Policiable Policy>
+RuntimeLatencySnapshot Scheduler<Policy>::latency_snapshot() const requires (Policy::latency_enable) {
+    if (_executionContext.control.state() != SchedulerState::Stopped) {
+        throw std::logic_error(
+            "Latency can only be collected after shutdown"
+        );
+    }
+
+    typename Policy::LatencyHistogramT global{};
+    RuntimeLatencySnapshot result;
+
+    result.workers.reserve(_workers.size());
+
+    for (const auto& worker : _workers) {
+        const auto& local = worker->scheduling_latency();
+
+        global.merge(local);
+
+        result.workers.push_back({
+            .workerId = worker->workerId(),
+            .scheduling = summarize_latency(local)
+        });
+
+    }
+    result.scheduling_total = summarize_latency(global);
+    return result;
+}
+
+template<Policiable Policy>
 RuntimeStatsSnapshot Scheduler<Policy>::stats_snapshot() const {
     if constexpr (Policy::stats_enable) {
         if (_executionContext.control.state() != SchedulerState::Stopped)
@@ -36,13 +64,15 @@ RuntimeStatsSnapshot Scheduler<Policy>::stats_snapshot() const {
                 "Stats can only be collected after shutdown"
             );
 
-        RuntimeStatsSnapshot result;
+        RuntimeStatsSnapshot result{};
 
-        result.scheduler = _executionContext.stats.snapshot();
+        // result.scheduler = _executionContext.stats.snapshot();
         result.workers.reserve(_workers.size());
 
         for (const auto& worker : _workers) {
-            result.workers.push_back(worker->stats());
+            const auto stat = worker->stats();
+            result.total.merge(stat);
+            result.workers.push_back(stat);
         }
         return result;
     } else {
@@ -87,15 +117,9 @@ void Scheduler<Policy>::shutdown() {
     join_worker();
 
     if constexpr (Policy::logging_enable && Policy::stats_enable) {
-        const auto scheduler_stats = _executionContext.stats.snapshot();
+        // const auto scheduler_stats = _executionContext.stats.snapshot();
 
-        FFF_LOG_INFO(_logger, "shutdown in {:.3}s    submitted={} completed={} skipped={} failed={}",
-            sw,
-            scheduler_stats.submitted,
-            scheduler_stats.completed,
-            scheduler_stats.skipped,
-            scheduler_stats.failed
-        );
+        FFF_LOG_INFO(_logger, "shutdown in {:.3}s", sw);
 
         for (auto& w : _workers) {
             const auto s = w->stats();

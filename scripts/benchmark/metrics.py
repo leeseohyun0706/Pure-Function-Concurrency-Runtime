@@ -25,5 +25,21 @@ def runtime_metrics(df : pd.DataFrame):
     df["steal_success_pct"] = df["steal_success_pct"].where(
         df["steal_attempts"] > 0
     )
+    
+    group = df.groupby([
+        "experiment",
+        "series",
+        "workload",
+        "tasks_count",
+        "complexity",
+        "workers",
+        "spins"
+    ])["throughput_m"]
+
+    df["cv_pct"] = (
+        group.transform("std")
+        / group.transform("mean").replace(0, float("nan"))
+        * 100
+    )
 
     return df

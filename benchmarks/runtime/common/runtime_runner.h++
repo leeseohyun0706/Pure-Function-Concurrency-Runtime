@@ -4,6 +4,7 @@
 
 #include <benchmark/benchmark.h>
 
+#include "benchmark_latency.h++"
 #include "benchmark_policy.h++"
 #include "benchmark_configuration.h++"
 #include "benchmark_stats.h++"
@@ -32,6 +33,7 @@ template<typename Policy, typename Workload>
 void BM_Runtime (
     benchmark::State& state)
 {
+    benchmark::BenchmarkLatencyPublisher latencyPublisher;
     benchmark::BenchmarkStatsAccumulator accumulator;
 
     auto params = BenchmarkConfiguration::from_state(state);
@@ -55,8 +57,12 @@ void BM_Runtime (
 
     state.SetItemsProcessed(static_cast<int64_t>(total_processed));
 
-    accumulator.add(runtime.stats_snapshot());
-    accumulator.publish(state);
+    if constexpr (Policy::stats_enable) {
+        accumulator.add(runtime.stats_snapshot());
+        accumulator.publish(state);
+    }
+    if constexpr (Policy::latency_enable)
+        latencyPublisher.publish(state, runtime.latency_snapshot());
 
     state.counters["tasks_count"] = params.params.task_count;
     state.counters["complexity"] = params.params.complexity;

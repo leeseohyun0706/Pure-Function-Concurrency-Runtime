@@ -1,13 +1,64 @@
 
-# A Concurrency Runtime with DAG Dependency Management
+## An experimental c++20 task runtime for dependency-driven parallel execution and scheduling study
 
 
-A C++20 multithreaded concurrency runtime with compile-time policy branching for DAG dependency execution, 
-designed for highly configurable, reproducible computation and systematic performance experimentation.
+This project is a configurable concurrency runtime that constructs task dependency graphs from 
+function invocations and schedules tasks as their input become available.
 
+It provides a framework for studying how scheduling policies, concurrent data structures,
+memory allocation strategies, and workload characteristics affect parallel execution performance.
 
+The project explores several topics:
+* Performance of bulk work stealing and single-task stealing.
+* Scheduler scalability from task granularity.
+* Contention level that an MPMC queue outperforms a mutex-based queue.
+* Scheduler effects on changing worker idle strategies.
+* Memory allocation that affects the execution costs.
 
-> `study_notes/` contains **personal study notes** that I learn through this project, so it **may not be completed yet** or **may have wrong information**.
+By keeping the interface and workload consistent across experiments,
+it enables individual runtime components to be evaluated under comparable conditions.
+
+## Architecture
+
+The runtime is organized with three core responsibilities.
+- Task dependency management
+- Task scheduling across workers
+- Parallel execution
+
+### Dependency Management
+Each function invocation creates a `PureFuncTask` task and returns an `OutputRef<T>`. 
+Passing an output reference as an argument to another invocation establishes a dependency between the corresponding tasks.
+
+Each task maintains an atomic pending dependency counter. 
+The counter is initialized to one in order to prevent premature scheduling while dependencies are being attached.
+
+- Attaching an unresolved dependency as an argument increments the counter.
+- Completing a predecessor decrements the counter.
+- Sealing a task releases the initial guard by decrementing the counter.
+- A transition from one to zero makes the task eligible for scheduling.
+
+A task waiting for its predecessors does not occupy a worker thread or require repeated polling of its dependency.
+
+#### Task Placement
+Ready tasks are placed according to the execution context in which they become ready.
+- Tasks made ready by an external thread enter the global injection queue.
+- Tasks made ready by a worker belonging to the same scheduler enter that worker's local deque.
+
+#### Task Acquisition
+Workers search for executable tasks in the following order.
+1. Pop a task from the local deque.
+2. Refill from the global injection queue.
+3. Attempt to steal from another worker if enabled.
+4. Apply the configured idle strategy if no work is available.
+
+The scheduler supports both single-task and bulk transfers. 
+In bulk mode, a worker executes the first acquired task and places the remaining tasks into its local deque.
+
+#### Cooperative Waiting
+When a worker waits for an unresolved output, 
+it can continue executing other available tasks until the requested result becomes available.
+
+## Installation
 
 ### System Requirements
 | Name         | Version            |
@@ -93,14 +144,16 @@ ctest --preset release
 ctest --preset tsan
 ```
 
+## Benchmark
+
 ## Quick Example
 
 ```cpp
 #include <pure/runtime.h++>
 #include <iostream>
 
-
-// Note that only pure functions can be applied in the runtime.
+// Registered functions are expected to be pure.
+// Purity is not validated by the runtime.
 double square(double x) { return x * x; }
 double add(double a, double b) { return a + b; }
 
@@ -139,6 +192,10 @@ int main() {
 }
 ```
 
+Each invocation (`runtime.invoke`) returns an `OutputRef<T>` that can be passed directly to subsequent invocations.
+
+The runtime automatically establishes dependencies between tasks. Independent tasks can execute concurrently, 
+while dependent tasks become eligible for execution once their dependencies are resolved.
 ## Compile-Time Policy Customization
 
 `Runtime<Policy>` is parameterized by a `Policiable` policy type (defaulting to `PolicyConfiguration`).
@@ -177,7 +234,7 @@ int main() {
 
 | Member                     | Type/Options                                                                              | Description                                                          | 
 |----------------------------|-------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
-| `InjectionQueueT`          | `MPMCTaskQueue`<br/> `FixedMutexTaskQueue`                                                | Implememtation of global injection queue                             |
+| `InjectionQueueT`          | `MPMCTaskQueue`<br/> `FixedMutexTaskQueue`                                                | Implementation of global injection queue                             |
 | `injection_queue_capacity` | `size_t` satisfiying a power of two                                                       | Capacity of the primary global injection queue                       |
 | `idle_strategy`            | `IdleStrategy::Park` (default)<br/>`IdleStrategy::Yield`<br/>`IdleStrategy::SpinThenPark` | Worker behavior when no local, global, or stolen tasks are available |
 | `stealing_mode`            | `StealingMode::Bulk` (default)<br/>`StealingMode::Single`<br/>`StealingMode::Disabled`    | Work-stealing behavior across worker deques                          |
@@ -185,6 +242,11 @@ int main() {
 | `logging_enable`           | `bool`                                                                                    |                                                                      |
 | `tracing_enable`           | `bool`                                                                                    |                                                                      |
 | `stats_enable`             | `bool`                                                                                    |                                                                      |
+
+
+
+#
+> `study_notes/` contains **personal study notes** that I learn through this project, so it **may not be completed yet** or **may have wrong information**.
 
 ## TODO
 
@@ -206,3 +268,5 @@ int main() {
    - [X] Create a structure for function registration
    - [ ] Function metrics collected by each worker (not for using atomic variables)
    - [ ] Coherence method signature for Queue
+ - Documentation
+   - [ ] Make `docs/architecture.md`

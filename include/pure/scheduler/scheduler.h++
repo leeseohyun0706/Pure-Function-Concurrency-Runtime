@@ -49,6 +49,7 @@ public:
     void seal(TaskRawPtr& task);
     void admit() noexcept { _executionContext.control.admit(); }
 
+    RuntimeLatencySnapshot latency_snapshot() const requires(Policy::latency_enable);
 
     RuntimeStatsSnapshot stats_snapshot() const;
 

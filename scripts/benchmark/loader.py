@@ -22,8 +22,8 @@ def load_results(path: Path) -> pd.DataFrame:
         df = df[~df["error_occurred"].fillna(False)]
 
     # Exclude mean, median, stddev and CV aggregate rows
-    # if "run_type" in df:
-    #     df = df[df["run_type"] == "iteration"]
+    if "run_type" in df:
+        df = df[df["run_type"] == "iteration"]
 
     df = df.copy()
 

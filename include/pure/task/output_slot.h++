@@ -7,7 +7,7 @@
 #include <atomic>
 #include <optional>
 #include <pure/task/successor_list.h++>
-#include "wait_context.h++"
+#include <pure/worker/wait_context.h++>
 
 template<typename T>
 class OutputSlot {

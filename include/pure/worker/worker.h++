@@ -9,8 +9,10 @@
 #include <pure/configuration.h++>
 #include <pure/task/task.h++>
 
-#include "worker_stats.h++"
+#include <pure/worker/worker_stats.h++>
 #include <pure/concurrency/chase_lev_deque.h++>
+
+#include "pure/metrics/latency_summary.h++"
 #include "tracing/worker_trace.h++"
 
 
@@ -21,6 +23,7 @@ enum class WorkerState {
     Stopped
 };
 
+struct DisabledHistogram {};
 struct DisabledTracing {
     explicit DisabledTracing(TracingConfiguration&, WorkerId, TraceRecorder::Clock::time_point) noexcept {}
 };
@@ -33,6 +36,9 @@ private:
     WorkerConfiguration& _config;
     WorkerId _workerId;
     WorkerStats _stats;
+
+    [[no_unique_address]] std::conditional_t<Policy::latency_enable, typename Policy::LatencyHistogramT, DisabledHistogram> _schedulingHistogram;
+
     WorkerTaskQueue _deque;
 
     std::thread _thread;
@@ -41,7 +47,7 @@ private:
     SchedulerPolicy<Policy>& _policy;
 
     // Debugging
-    [[no_unique_address]] std::conditional_t<Policy::tracing_enable == true, WorkerTrace, DisabledTracing> _tracer;
+    [[no_unique_address]] std::conditional_t<Policy::tracing_enable, WorkerTrace, DisabledTracing> _tracer;
     [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
 
     WorkerExecutionContext& _context;
@@ -111,6 +117,10 @@ public:
 
     Logger& logger() const noexcept { return _logger; }
     WorkerStats::Snapshot stats() const noexcept { return _stats.snapshot(); }
+
+    auto& scheduling_latency() const noexcept requires(Policy::latency_enable) {
+        return _schedulingHistogram;
+    }
 
     void help_until(const std::atomic<ResultState>& ready);
     bool belongs_to(const auto& policy) const noexcept { return &policy == &_policy; }

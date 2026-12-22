@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include <pure/detail/output_slot.h++>
+#include <../../../include/pure/task/output_slot.h++>
 #include <latch>
 #include <thread>
 

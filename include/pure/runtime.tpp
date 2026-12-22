@@ -56,6 +56,11 @@ RuntimeStatsSnapshot Runtime<Policy>::stats_snapshot() const {
 }
 
 template<Policiable Policy>
+RuntimeLatencySnapshot Runtime<Policy>::latency_snapshot() const requires(Policy::latency_enable) {
+    return _scheduler.latency_snapshot();
+}
+
+template<Policiable Policy>
 void Runtime<Policy>::admit() noexcept {
     _scheduler.admit();
 }

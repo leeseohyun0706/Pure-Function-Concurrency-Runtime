@@ -77,8 +77,18 @@ protected:
     // Also, the task only runs correctly when pending is 0 (otherwise, it would occur output is not ready error).
     std::atomic<uint32_t> _pending{1};
     std::atomic<TaskState> _state{TaskState::Ready};
+
+    uint64_t _ready_ns{0};
     virtual ~Task() = default;
 public:
+
+    void mark_ready(uint64_t ns) noexcept {
+        _ready_ns = ns;
+    }
+
+    uint64_t ready_ns() const noexcept {
+        return _ready_ns;
+    }
 
     explicit Task(const TaskId taskId) : _taskId(taskId) {}
 

@@ -23,6 +23,7 @@ struct BenchmarkPolicy : PolicyConfiguration {
     static constexpr bool logging_enable = false;
     static constexpr bool tracing_enable = false;
     static constexpr bool stats_enable = EnableStats;
+    static constexpr bool latency_enable = true;
 
     static constexpr size_t injection_queue_capacity = 1 << 17;
 };

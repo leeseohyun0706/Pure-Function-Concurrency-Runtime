@@ -124,13 +124,20 @@ void SchedulerPolicy<Policy>::inject(TaskRawPtr task) {
 
 template<Policiable Policy>
 void SchedulerPolicy<Policy>::enqueue_ready(TaskRawPtr task) {
+
+    if constexpr (Policy::latency_enable) {
+        if (Policy::LatencySamplerT::select(task->taskId())) {
+            task->mark_ready(Policy::LatencyClockT::now_ns());
+        }
+    }
+
     if (auto* w = current_worker<Policy>(); w &&  w->belongs_to(*this))
         w->submit(task);
     else
         inject(task);
 
-    if constexpr (Policy::stats_enable)
-        _context.stats.submitted();
+    // if constexpr (Policy::stats_enable)
+    //     _context.stats.submitted();
 }
 
 template<Policiable Policy>

@@ -37,6 +37,16 @@ inline std::string describe(const std::exception_ptr& error) {
 // Run given task and handle error from that task.
 template<Policiable Policy>
 void Worker<Policy>::task_run(TaskRawPtr task) {
+
+    if constexpr (Policy::latency_enable) {
+        const auto ready = task->ready_ns();
+
+        if (ready != 0) {
+            const auto started = Policy::LatencyClockT::now_ns();
+            _schedulingHistogram.record(started - ready);
+        }
+    }
+
     _state.store(WorkerState::Running, std::memory_order_release);
     ExecResult result;
 
@@ -53,19 +63,22 @@ void Worker<Policy>::task_run(TaskRawPtr task) {
         switch (result.status) {
             case ExecResult::Status::Ok:
                 if constexpr (Policy::stats_enable)
-                    _context.stats.completed();
+                    // _context.stats.completed();
+                        _stats.completed();
                 break;
             case ExecResult::Status::Failed :
                 if constexpr (Policy::logging_enable)
                     FFF_LOG_ERROR(_logger, "task {} threw : {}", task->taskId(), describe(result.error));
                 if constexpr (Policy::stats_enable)
-                    _context.stats.failed();
+                    // _context.stats.failed();
+                        _stats.failed();
                 break;
             case ExecResult::Status::Skipped :
                 if constexpr (Policy::logging_enable)
                     FFF_LOG_DEBUG(_logger, "task {} skipped: parents failed", task->taskId());
                 if constexpr (Policy::stats_enable)
-                    _context.stats.skipped();
+                    // _context.stats.skipped();
+                        _stats.skipped();
                 break;
         }
     }

@@ -10,6 +10,8 @@
 #include <pure/task/stats.h++>
 #include <pure/func_registry.h++>
 
+#include "metrics/latency_summary.h++"
+
 
 template<typename Allocator>
 struct TaskDeleter {
@@ -29,12 +31,12 @@ private:
 
     RuntimeConfiguration _runtimeConfig;
     FuncRegistry _funcRegistry;
+    Policy::TaskAllocatorT _taskAllocator;
 
     [[no_unique_address]] std::conditional_t<Policy::logging_enable, LoggingContext, DisabledLoggingContext> _loggingContext;
     Scheduler<Policy> _scheduler;
 
     [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
-    Policy::TaskAllocatorT _taskAllocator;
 
     void admit() noexcept;
 
@@ -109,6 +111,7 @@ public:
     const RuntimeConfiguration& getRuntimeConfig() const noexcept { return _runtimeConfig; }
 
     RuntimeStatsSnapshot stats_snapshot() const;
+    RuntimeLatencySnapshot latency_snapshot() const requires(Policy::latency_enable);
 };
 
 
@@ -138,7 +141,6 @@ namespace util {
 
 
         while (inputs.size() > 1) {
-
             std::vector<OutputRef<T>>  nexts;
 
             nexts.reserve((inputs.size() + 1) / 2);

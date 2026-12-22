@@ -12,7 +12,8 @@ class BenchmarkArguments :
     bm_repetitions : str = "1"
     bm_out : str = "results/benchmarks/result.json"
     bm_out_format : str = "json"
-    bm_aggregates_out : bool = True
+    bm_report_aggregates_only : bool = False
+    bm_display_aggregates_only : bool = True
 
 class BenchmarkRunner :
     
@@ -31,7 +32,8 @@ class BenchmarkRunner :
                 f"--benchmark_repetitions={args.bm_repetitions}",
                 f"--benchmark_out={args.bm_out}",
                 f"--benchmark_out_format={args.bm_out_format}",
-                f"--benchmark_report_aggregates_only={"true" if args.bm_aggregates_out else "false"}"
+                f"--benchmark_report_aggregates_only={"true" if args.bm_report_aggregates_only else "false"}",
+                f"--benchmark_display_aggregates_only={"true" if args.bm_display_aggregates_only else "false"}"
             ],
         )
 

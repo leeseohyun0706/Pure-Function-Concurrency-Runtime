@@ -1,46 +1,14 @@
-import sys
+
 from pathlib import Path
 import matplotlib.pyplot as plt
-from plots import render_line, PlotSpec
+from plots import render_dashboard
 import pandas as pd
-from enum import Enum
 from loader import load_results
 from metrics import runtime_metrics
 from adapters import adapt_runtime
 import argparse
 
-THROUGHPUT_PLOT = PlotSpec(
-    x="workers",
-    y="throughput_m",
-    hue="variant",
-    col="complexity",
-    ylabel="Million Tasks/s",
-    title="Worker Scalability"
-)
-
-STEAL_SUCCESS_PLOT = PlotSpec(
-    x="workers",
-    y="steal_success_pct",
-    hue="series",
-    col="complexity",
-    title="Stealing Success Rate",
-    ylabel="Success (%)",
-)
-
-PARK_PLOT = PlotSpec(
-    x="workers",
-    y="parks_per_task",
-    hue="series",
-    col="complexity",
-    title="Parking Frequency",
-)
-
-class Experiments (Enum) :
-    StealingMode = 0
-    IdleStrategy = 1
-    InjectionQueue = 2
-    Allocator = 3
-
+from experiments import Experiments, DASHBOARDS
 class BenchmarkVisualizer :
     
     def __init__(self, path:Path) :
@@ -49,26 +17,28 @@ class BenchmarkVisualizer :
         df = load_results(path)
         df = adapt_runtime(df)
         df = runtime_metrics(df)
-        df = df[df["complexity"] != 0]
         self._df = df.copy()
     
     
     def render_experiment(self, experiment:Experiments) :
-        if experiment == Experiments.StealingMode :
-            self._render_experiment_str("stealing_mode")
-        elif experiment == Experiments.IdleStrategy :
-            self._render_experiment_str("idle_strategy")
-        elif experiment == Experiments.InjectionQueue :
-            self._render_experiment_str("injection_queue")
-        elif experiment == Experiments.Allocator :
-            self._render_experiment_str("allocator")
-        else :
-            raise TypeError("no available experiment")
+        df = self._df[
+            self._df["experiment"] == experiment.value
+        ]
+
+        return render_dashboard(
+            df,
+            DASHBOARDS[experiment]
+        )
     
-    def _render_experiment_str(self, experiment: str) :
-        render_line(self._df[self._df["experiment"] == experiment], THROUGHPUT_PLOT)
-        render_line(self._df[self._df["experiment"] == experiment], STEAL_SUCCESS_PLOT)
-        render_line(self._df[self._df["experiment"] == experiment], PARK_PLOT)
+    def render_all(self) :
+        available = set(self._df["experiment"])
+        
+        return {
+            experiment: self.render_experiment(experiment)
+            for experiment in Experiments
+            if experiment.value in available
+        }
+
 
 class VisualizerCLI :
     def __init__(self): 
@@ -78,6 +48,7 @@ class VisualizerCLI :
         parser = argparse.ArgumentParser()
         parser.add_argument("name", default="latest", type=str)
         parser.add_argument("--result-dir", default="results/benchmarks")
+        parser.add_argument("--experiment", choices=["all", *[e.value for e in Experiments]], default="all")
         return parser
     
     def run(self, argv: list[str] | None = None) :
@@ -97,7 +68,12 @@ class VisualizerCLI :
                 raise FileNotFoundError(f"runtime benchmark {self._runtime_benchmark} does not exist")
         
         visualizer = BenchmarkVisualizer(self._runtime_benchmark)
-        visualizer.render_experiment(Experiments.StealingMode)
+        
+        if args.experiment == "all" :
+            visualizer.render_all()
+        else :
+            visualizer.render_experiment(Experiments(args.experiment))
+        
         plt.show()
 
 def main() :

@@ -4,6 +4,9 @@
 
 #include <pure/aliases.h++>
 
+#include <pure/metrics/instrumentation_clock.h++>
+#include <pure/metrics/task_id_sampling.h++>
+#include <pure/metrics/log_linear_histogram.h++>
 #include "allocator.h++"
 
 
@@ -21,6 +24,11 @@ struct PolicyConfiguration {
   static constexpr auto logging_enable = true;
   static constexpr auto tracing_enable = true;
   static constexpr auto stats_enable = true;
+  static constexpr auto latency_enable = true;
+
+  using LatencySamplerT = TaskIdSampling<1>;
+  using LatencyHistogramT = LogLinearHistogram<6>;
+  using LatencyClockT = InstrumentationClock;
 
   static constexpr size_t injection_queue_capacity = 64 * 1024;
 };
