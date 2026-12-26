@@ -12,7 +12,7 @@
 inline void StandardArguments(benchmark::Benchmark* b) {
     b->ArgsProduct({
     {100000},
-    {8, 128, 1024},
+    {8, 128, 1024, 8192},
     {1, 2, 4, 8},
     {0}
     });
@@ -22,12 +22,13 @@ inline void StandardArguments(benchmark::Benchmark* b) {
 inline void SpinArguments(benchmark::Benchmark* b) {
     b->ArgsProduct({
     {100000},
-    {8, 128, 1024},
+    {8, 128, 1024, 8192},
     {1, 2, 4, 8},
     {8, 64, 256}
     });
     b->ArgNames({"tasks", "complexity", "workers", "spins"});
 }
+
 
 template<typename Policy, typename Workload>
 void BM_Runtime (

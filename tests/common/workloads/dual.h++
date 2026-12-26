@@ -3,6 +3,7 @@
 #ifndef CONCAL_DUAL_H
 #define CONCAL_DUAL_H
 #include <cmath>
+
 struct Dual {
     double value;
     double derivative{1.0};

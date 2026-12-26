@@ -8,7 +8,7 @@
 TEST(MPMCDequeTests, MPMCConcurrentTransfer) {
     constexpr size_t N = 1 << 5;
 
-    MPMCQueue<size_t, 128> deque(N);
+    arcrill::MPMCQueue<size_t, 128> deque(N);
     std::barrier<> sync(3);
     std::vector<size_t> items(N);
     test::UniqueIdTracker tracker(N);

@@ -1,6 +1,7 @@
 #include <pure/runtime.h++>
 #include <iostream>
 
+using namespace arcrill;
 
 // Note that only pure functions can be applied in the runtime.
 double square(double x) { return x * x; }

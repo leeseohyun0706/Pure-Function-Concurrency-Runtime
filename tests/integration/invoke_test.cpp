@@ -5,6 +5,7 @@
 #include "math_fixture.h++"
 #include "pure/runtime.h++"
 
+using namespace arcrill;
 
 TEST_P(RuntimeMatrixFixture, TaskIndependency) {
     const auto n = GetParam().task_count;
@@ -27,6 +28,18 @@ TEST_P(RuntimeMatrixFixture, TaskIndependency) {
     }
 }
 
+TEST(IntegrationTests, EmptyFuncCall) {
+
+    Runtime<> runtime;
+    auto fn = runtime.func_register([]() { return 8; });
+
+    runtime.start();
+
+    auto y = runtime.invoke(fn);
+    EXPECT_EQ(*y, 8);
+
+    runtime.shutdown();
+}
 /*
  * Testing N amounts of x^2 tasks through runtime and verify correctness.
  */

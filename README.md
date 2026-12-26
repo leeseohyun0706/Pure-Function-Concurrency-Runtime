@@ -1,5 +1,5 @@
 
-## An experimental c++20 task runtime for dependency-driven parallel execution and scheduling study
+## Arcrill : An experimental C++20 task runtime for dependency-driven parallel execution and scheduling study
 
 
 This project is a configurable concurrency runtime that constructs task dependency graphs from 
@@ -152,6 +152,8 @@ ctest --preset tsan
 #include <pure/runtime.h++>
 #include <iostream>
 
+using namespace arcrill;
+
 // Registered functions are expected to be pure.
 // Purity is not validated by the runtime.
 double square(double x) { return x * x; }
@@ -192,7 +194,7 @@ int main() {
 }
 ```
 
-Each invocation (`runtime.invoke`) returns an `OutputRef<T>` that can be passed directly to subsequent invocations.
+Each invocation (`runtime.invoke()`) returns an `OutputRef<T>` that can be passed directly to subsequent invocations.
 
 The runtime automatically establishes dependencies between tasks. Independent tasks can execute concurrently, 
 while dependent tasks become eligible for execution once their dependencies are resolved.
@@ -207,20 +209,23 @@ Define a struct that inherits from `PolicyConfiguration` and override only the m
 ```c++
 #include <pure/runtime.h++>
 
-struct BenchmarkPolicy : PolicyConfiguration {
+struct ExperimentalPolicy : arcrill::PolicyConfiguration {
     using InjectionQueueT = MPMCTaskQueue;
 
     static constexpr auto idle_strategy = IdleStrategy::Park;
     static constexpr auto stealing_mode = StealingMode::Bulk;
     static constexpr auto refill_mode = RefillMode::Bulk;
+    
+    using VictimSelectionT = SequentialSelection;
 
     static constexpr bool logging_enable = false;
     static constexpr bool tracing_enable = false;
     static constexpr bool stats_enable = true;
+    static constexpr bool latency_enable = true;
 };
 
 int main() {
-    Runtime<BenchmarkPolicy> runtime;
+    Runtime<ExperimentalPolicy> runtime;
     runtime.start();
     ...
     runtime.shutdown();
@@ -256,7 +261,7 @@ int main() {
 - Benchmark 
   - [ ] std::unique_ptr allocation vs thread-safe memory pool allocation
   - [ ] Cache-Line benchmark with full runtime integration
-  - [ ] Create custom Benchmark metadata structure in the produced json
+  - [ ] Create custom Benchmark metadata structure in the produced json (Custom reporter for GoogleBenchmark)
   - [X] Use a state.counters for writing stats
   - [ ] Create analyzing process in benchmark python script
   - [ ] Benchmark between lock-free queue and mutex queue
@@ -268,5 +273,7 @@ int main() {
    - [X] Create a structure for function registration
    - [ ] Function metrics collected by each worker (not for using atomic variables)
    - [ ] Coherence method signature for Queue
+   - [ ] Make ChaseLevDeque's pop_bulk() to conduct only one-time CAS operation
+   - [ ] Put all apis into namespace arcrill
  - Documentation
    - [ ] Make `docs/architecture.md`

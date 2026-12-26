@@ -65,7 +65,7 @@ class RuntimeFixture : public ::testing::Test {
 protected:
 
     template<typename Policy>
-    static void export_trace(Runtime<Policy>& runtime) {
+    static void export_trace(arcrill::Runtime<Policy>& runtime) {
         if constexpr (Policy::tracing_enable) {
             if (!runtime.getRuntimeConfig().tracing.enable) return;
 
@@ -82,7 +82,7 @@ protected:
         }
     }
 
-    Runtime<test::TestPolicyConfiguration> runtime{test::make_config()};
+    arcrill::Runtime<test::TestPolicyConfiguration> runtime{test::make_config()};
 
     static const char* traceDir() { return "./traces"; }
 
@@ -101,7 +101,7 @@ protected:
 class RuntimeMatrixFixture : public RuntimeFixture, public ::testing::WithParamInterface<RuntimeTestCase> {
 protected:
 
-    std::unique_ptr<Runtime<test::TestPolicyConfiguration>> runtime;
+    std::unique_ptr<arcrill::Runtime<test::TestPolicyConfiguration>> runtime;
 
     void SetUp() override {
         const auto& params = GetParam();
@@ -111,7 +111,7 @@ protected:
         config.scheduler.worker_size = params.workers;
         config.scheduler.global_queue_batch_size = params.batch_size;
 
-        runtime = std::make_unique<Runtime<test::TestPolicyConfiguration>>(config);
+        runtime = std::make_unique<arcrill::Runtime<test::TestPolicyConfiguration>>(config);
     }
 
 

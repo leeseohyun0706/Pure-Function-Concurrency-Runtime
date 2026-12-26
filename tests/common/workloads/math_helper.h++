@@ -7,6 +7,8 @@
 #include <pure/runtime.h++>
 #include "dual.h++"
 
+using namespace arcrill;
+
 // Adapters so Dual works with GenericMath (found by argument-dependent lookup)
 inline Dual operator+(Dual a, Dual b) { return Dual::add(a, b); }
 inline Dual operator-(Dual a, Dual b) { return Dual::sub(a, b); }

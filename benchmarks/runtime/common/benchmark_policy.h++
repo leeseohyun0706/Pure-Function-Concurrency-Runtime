@@ -2,7 +2,8 @@
 #ifndef CONCAL_BENCHMARK_POLICY_H
 #define CONCAL_BENCHMARK_POLICY_H
 
-#include <pure/configuration.h++>
+#include <pure/core/configuration.h++>
+
 
 template<
     typename Queue = MPMCTaskQueue,
@@ -24,6 +25,8 @@ struct BenchmarkPolicy : PolicyConfiguration {
     static constexpr bool tracing_enable = false;
     static constexpr bool stats_enable = EnableStats;
     static constexpr bool latency_enable = true;
+
+    using VictimSelectionT = RandomStartSelection;
 
     static constexpr size_t injection_queue_capacity = 1 << 17;
 };

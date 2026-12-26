@@ -1,50 +1,52 @@
 
 #ifndef CONCAL_TRACE_EVENT_H
 #define CONCAL_TRACE_EVENT_H
-#include <pure/id.h++>
+#include <pure/core/id.h++>
 #include <string>
 
-// Event Shape in which be expressed.
-enum class TraceEventShape : uint8_t {
-    Instant, // Instant Event (Ex. Steal Success, Wake Signal)
-    Span, // Duration (Ex. Task Duration, Finding Time)
-    Counter // Counted
-};
+namespace arcrill {
+    // Event Shape in which be expressed.
+    enum class TraceEventShape : uint8_t {
+        Instant, // Instant Event (Ex. Steal Success, Wake Signal)
+        Span, // Duration (Ex. Task Duration, Finding Time)
+        Counter // Counted
+    };
 
-enum class TraceEventKind : uint8_t {
-    TaskSubmitted,
-    TaskEnqueued,
+    enum class TraceEventKind : uint8_t {
+        TaskSubmitted,
+        TaskEnqueued,
 
-    TaskStarted,
-    TaskExecution,
-    TaskFinished,
+        TaskStarted,
+        TaskExecution,
+        TaskFinished,
 
-    StealAttempted,
-    StealSucceed,
-    StealFailed,
+        StealAttempted,
+        StealSucceed,
+        StealFailed,
 
-    WorkerParking,
-    WorkerWaitEntered,
-    WorkerWaitExited,
+        WorkerParking,
+        WorkerWaitEntered,
+        WorkerWaitExited,
 
-    WakeSignal,
-    End,
-};
+        WakeSignal,
+        End,
+    };
 
-std::string to_string(TraceEventKind kind);
+    std::string to_string(TraceEventKind kind);
 
-struct TraceEvent {
-    uint64_t _ts{};
-    uint64_t _dur{}; // Duration
+    struct TraceEvent {
+        uint64_t _ts{};
+        uint64_t _dur{}; // Duration
 
-    TraceEventShape _shape{TraceEventShape::Instant};
-    TraceEventKind _kind{TraceEventKind::End};
+        TraceEventShape _shape{TraceEventShape::Instant};
+        TraceEventKind _kind{TraceEventKind::End};
 
-    WorkerId _workerId;
-    TaskId _taskId;
+        WorkerId _workerId;
+        TaskId _taskId;
 
-    uint64_t _value{};
+        uint64_t _value{};
 
-};
+    };
+}
 
 #endif //CONCAL_TRACE_EVENT_H

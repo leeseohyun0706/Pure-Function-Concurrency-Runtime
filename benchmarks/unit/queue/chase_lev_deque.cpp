@@ -3,7 +3,7 @@
 
 #include "pure/concurrency/chase_lev_deque.h++"
 
-using Deque = ChaseLevDeque<uint64_t*>;
+using Deque = arcrill::ChaseLevDeque<uint64_t*>;
 
 static void BM_Deque_push_pop(benchmark::State& state) {
     Deque deque(1024);

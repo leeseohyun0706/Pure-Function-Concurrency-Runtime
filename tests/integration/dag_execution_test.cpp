@@ -1,5 +1,7 @@
 #include "math_fixture.h++"
 
+using namespace arcrill;
+
 // x^2 + sin(x)
 TEST_F(DualFixture, BasicDAG) {
     runtime.start();

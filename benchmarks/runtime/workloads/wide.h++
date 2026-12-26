@@ -3,7 +3,21 @@
 #define CONCAL_WIDE_H
 
 #include "benchmark_configuration.h++"
+#include <pure/runtime.h++>
 
+using namespace arcrill;
+
+inline uint64_t busy_work(uint64_t seed, size_t complexity)
+{
+    uint64_t x = seed;
+    for (size_t i = 0; i < complexity; ++i) {
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        x *= 0x2545F4914F6CDD1DULL;
+    }
+    return x;
+}
 
 struct WideWorkload {
     static constexpr auto name = "Wide";

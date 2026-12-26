@@ -6,7 +6,7 @@
 #include "chase_lev_deque.h++"
 
 TEST(ChaseLevDequeTests, BasicLogic) {
-    ChaseLevDeque<size_t*> deque;
+    arcrill::ChaseLevDeque<size_t*> deque;
     ASSERT_TRUE(deque.empty());
     deque.push(new size_t(100));
     ASSERT_FALSE(deque.empty());
@@ -20,7 +20,7 @@ TEST(ChaseLevDequeTests, BasicLogic) {
 TEST(ChaseLevDequeTests, LastItemRace) {
     constexpr size_t N = 1 << 14;
 
-    ChaseLevDeque<size_t*> deque;
+    arcrill::ChaseLevDeque<size_t*> deque;
     std::barrier<> sync(2);
     std::vector<size_t> items(N);
     test::UniqueIdTracker tracker(N);
@@ -61,7 +61,7 @@ TEST(ChaseLevDequeTests, LastItemRace) {
 TEST(ChaseLevDequeTests, ConcurrentTransfer) {
     constexpr size_t N = 1 << 14;
 
-    ChaseLevDeque<size_t*> deque(2);
+    arcrill::ChaseLevDeque<size_t*> deque(2);
     std::barrier<> sync(3);
     std::vector<size_t> items(N);
     test::UniqueIdTracker tracker(N);

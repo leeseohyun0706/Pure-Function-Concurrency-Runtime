@@ -2,58 +2,67 @@
 #ifndef CONCAL_SCHEDULER_H
 #define CONCAL_SCHEDULER_H
 
-#include <pure/configuration.h++>
+#include <pure/core/configuration.h++>
 #include "schedulerpolicy.h++"
 #include <pure/worker/execution_context.h++>
 
-class LoggingContext;
+namespace arcrill {
+    class LoggingContext;
 
 
 
-/*
- * Scheduler distributes tasks through worker threads.
- */
-template<Policiable Policy>
-class Scheduler {
-private:
+    /**
+     * @brief manages its workers with responsible for Worker construction and storing SchedulerPolicy
+     * that manages task scheduling.
+     */
+    template<Policiable Policy>
+    class Scheduler {
+    private:
+        using _LoggerT = std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger>;
+        using _LoggingContextT = std::conditional_t<Policy::logging_enable, LoggingContext&, DisabledLoggingContext>;
 
-    size_t _schedulerId{0};
+        size_t _schedulerId{0};
 
-    WorkerExecutionContext _executionContext;
+        WorkerExecutionContext _executionContext;
 
-    IdGenerator<WorkerId> _workerIdGenerator;
-    std::vector<WorkerOwnerPtr<Policy>> _workers;
+        IdGenerator<WorkerId> _workerIdGenerator;
+        std::vector<WorkerOwnerPtr<Policy>> _workers;
 
 
-    SchedulerConfiguration& _config;
+        SchedulerConfiguration& _config;
 
-    [[no_unique_address]] std::conditional_t<Policy::logging_enable, LoggingContext&, DisabledLoggingContext> _loggingContext;
-    [[no_unique_address]] std::conditional_t<Policy::logging_enable, Logger&, DisabledLogger> _logger;
+        [[no_unique_address]] _LoggingContextT _loggingContext;
+        [[no_unique_address]] _LoggerT _logger;
 
-    SchedulerPolicy<Policy> _policy;
-    Policy::TaskAllocatorT& _allocator;
+        SchedulerPolicy<Policy> _policy;
+        Policy::TaskAllocatorT& _allocator;
 
-    void stop_request() noexcept;
-    void join_worker() const;
+        void stop_request() noexcept;
+        void join_worker() const;
 
-public:
+    public:
 
-    explicit Scheduler(decltype(_loggingContext) loggingContext, SchedulerConfiguration& config, TracingConfiguration& tracing, Policy::TaskAllocatorT& alloc);
-    ~Scheduler();
+        explicit Scheduler(
+            _LoggingContextT loggingContext,
+            SchedulerConfiguration& config,
+            TracingConfiguration& tracing,
+            Policy::TaskAllocatorT& alloc);
 
-    void start();
-    void shutdown();
+        ~Scheduler();
 
-    void exportTrace(std::ostream& out);
+        void start();
+        void shutdown();
 
-    void seal(TaskRawPtr& task);
-    void admit() noexcept { _executionContext.control.admit(); }
+        void exportTrace(std::ostream& out);
 
-    RuntimeLatencySnapshot latency_snapshot() const requires(Policy::latency_enable);
+        void seal(TaskRawPtr& task);
+        void admit() noexcept { _executionContext.control.admit(); }
 
-    RuntimeStatsSnapshot stats_snapshot() const;
+        RuntimeLatencySnapshot latency_snapshot() const requires(Policy::latency_enable);
+        RuntimeStatsSnapshot stats_snapshot() const requires(Policy::stats_enable);
 
-};
+    };
+}
 
 #include "scheduler.tpp"
 

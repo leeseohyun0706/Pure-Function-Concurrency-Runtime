@@ -5,14 +5,15 @@
 #include <spdlog/spdlog.h>
 #include <span>
 
-class PerfettoTraceExporter {
-public:
+namespace arcrill {
+    class PerfettoTraceExporter {
+    public:
 
-    void exportTrace(
-        const std::span<const TraceEvent>& events,
-        std::ostream& output);
+        void exportTrace(
+            const std::span<const TraceEvent>& events,
+            std::ostream& output);
 
-};
-
+    };
+}
 
 #endif //CONCAL_TRACE_EXPORTER_H

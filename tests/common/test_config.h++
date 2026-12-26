@@ -1,9 +1,10 @@
 
 #ifndef CONCAL_TEST_CONFIG_H
 #define CONCAL_TEST_CONFIG_H
-#include <pure/configuration.h++>
+#include <pure/core/configuration.h++>
 
 namespace test {
+    using namespace arcrill;
 
     inline RuntimeConfiguration make_config() {
         RuntimeConfiguration config;

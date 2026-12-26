@@ -3,7 +3,9 @@
 #define CONCAL_TEST_CASE_H
 
 #include <format>
-#include <pure/aliases.h++>
+#include <pure/core/aliases.h++>
+
+using namespace arcrill;
 
 struct RuntimeTestCase {
     uint32_t workers = 4;

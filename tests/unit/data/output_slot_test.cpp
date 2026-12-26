@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
-#include <../../../include/pure/task/output_slot.h++>
+#include <pure/task/output_slot.h++>
 #include <latch>
 #include <thread>
+
+using arcrill::OutputSlot;
 
 // Ensure that the state, error, and result of read_ready() are initially empty, nullptr, and std::logic_error respectively.
 TEST(OutputSlotTest, InitialEmpty) {

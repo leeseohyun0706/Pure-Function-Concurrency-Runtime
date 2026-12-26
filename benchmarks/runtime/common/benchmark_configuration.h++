@@ -2,8 +2,10 @@
 #ifndef CONCAL_BENCHMARK_CONFIGURATION_H
 #define CONCAL_BENCHMARK_CONFIGURATION_H
 #include <cstddef>
-#include <pure/configuration.h++>
+#include <pure/core/configuration.h++>
 #include <benchmark/benchmark.h>
+
+using namespace arcrill;
 
 struct WorkloadParameters {
     size_t task_count;
@@ -43,20 +45,5 @@ struct BenchmarkConfiguration {
         return config;
     }
 };
-
-inline uint64_t busy_work(uint64_t seed, size_t complexity)
-{
-    uint64_t x = seed;
-
-    for (size_t i = 0; i < complexity; ++i) {
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        x *= 0x2545F4914F6CDD1DULL;
-    }
-
-    return x;
-}
-
 
 #endif //CONCAL_BENCHMARK_CONFIGURATION_H

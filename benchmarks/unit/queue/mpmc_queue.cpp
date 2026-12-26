@@ -59,7 +59,7 @@ static void BM_ConcurrentTransfer(benchmark::State& state)
     state.SetItemsProcessed(state.iterations() * items);
 }
 
-BENCHMARK_TEMPLATE(BM_ConcurrentTransfer, MPMCQueue<uint64_t, 128>)
+BENCHMARK_TEMPLATE(BM_ConcurrentTransfer, arcrill::MPMCQueue<uint64_t, 128>)
     ->ArgsProduct({
         {1024},
         {1 << 20},
@@ -68,7 +68,7 @@ BENCHMARK_TEMPLATE(BM_ConcurrentTransfer, MPMCQueue<uint64_t, 128>)
     })
 ->UseManualTime();
 
-BENCHMARK_TEMPLATE(BM_ConcurrentTransfer, FixedMutexQueue<uint64_t, 128>)
+BENCHMARK_TEMPLATE(BM_ConcurrentTransfer, arcrill::FixedMutexQueue<uint64_t, 128>)
     ->ArgsProduct({
         {1024},
         {1 << 20},

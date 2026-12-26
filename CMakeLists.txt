@@ -7,17 +7,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 
 find_package(Threads REQUIRED)
-
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
-
 # Options
-option(FFF_BUILD_TESTS "Build unit, integration, and stress tests" ${PROJECT_IS_TOP_LEVEL})
-
-option(FFF_BUILD_BENCHMARKS "Build benchmark executables" ${PROJECT_IS_TOP_LEVEL})
-option(FFF_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
-option(FFF_TSAN "Enable ThreadSanitizer" OFF)
+option(ARCRILL_BUILD_TESTS "Build unit, integration, and stress tests" ${PROJECT_IS_TOP_LEVEL})
+option(ARCRILL_BUILD_BENCHMARKS "Build benchmark executables" ${PROJECT_IS_TOP_LEVEL})
+option(ARCRILL_TSAN "Enable ThreadSanitizer" OFF)
 
 # Header directory for concurrency implementations
 add_library(concal_concurrency INTERFACE)
@@ -48,7 +44,8 @@ target_compile_options(concal PRIVATE
         $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra>)
 
 add_library(concal_sanitizer INTERFACE)
-if(FFF_TSAN)
+
+if(ARCRILL_TSAN)
     target_compile_options(concal_sanitizer INTERFACE
     -fsanitize=thread -fno-omit-frame-pointer -g
     )
@@ -69,12 +66,12 @@ target_link_libraries(concal
 target_compile_definitions(concal PRIVATE
         SPDLOG_ACTIVE_LEVEL=$<IF:$<CONFIG:Debug>,SPDLOG_LEVEL_TRACE,SPDLOG_LEVEL_INFO>)
 
-if(FFF_BUILD_TESTS)
+if(ARCRILL_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
 
-if(FFF_BUILD_BENCHMARKS)
+if(ARCRILL_BUILD_BENCHMARKS)
     add_subdirectory(benchmarks)
 endif()
 

@@ -3,7 +3,7 @@
 #define CONCAL_BENCHMARK_STATS_H
 
 #include <benchmark/benchmark.h>
-#include <pure/task/stats.h++>
+#include <pure/core/stats.h++>
 
 namespace benchmark {
 
