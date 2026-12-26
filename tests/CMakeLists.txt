@@ -8,7 +8,7 @@ function(c_add_test name label)
     add_executable(${name} ${ARGN})
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/common
             ${PROJECT_SOURCE_DIR}/include/pure/concurrency)
-    target_link_libraries(${name} PRIVATE concal GTest::gtest_main concal_concurrency)
+    target_link_libraries(${name} PRIVATE Arcrill GTest::gtest_main concal_concurrency)
     gtest_discover_tests(${name} PROPERTIES LABELS ${label} TIMEOUT 30)
 endfunction()
 

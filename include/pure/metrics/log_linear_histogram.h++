@@ -41,7 +41,7 @@ namespace arcrill {
 
         static constexpr Range bounds(size_t i) noexcept {
             if (i < K)
-                return {i, K};
+                return {i, i + 1};
 
             const auto shift = i / K - 1;
             const U lower = U{i - shift * K} << shift;

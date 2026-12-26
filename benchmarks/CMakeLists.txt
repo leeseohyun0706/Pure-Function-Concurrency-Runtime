@@ -9,7 +9,7 @@ target_include_directories(queue_benchmark PRIVATE
         ${PROJECT_SOURCE_DIR}/include/pure/concurrency
         ${CMAKE_CURRENT_SOURCE_DIR}/common/
 )
-target_link_libraries(queue_benchmark PRIVATE concal benchmark::benchmark_main)
+target_link_libraries(queue_benchmark PRIVATE Arcrill benchmark::benchmark_main)
 
 
 add_executable(runtime_benchmark
@@ -26,4 +26,4 @@ target_include_directories(runtime_benchmark PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/runtime/workloads/
 )
 
-target_link_libraries(runtime_benchmark PRIVATE concal benchmark::benchmark_main)
+target_link_libraries(runtime_benchmark PRIVATE Arcrill benchmark::benchmark_main)

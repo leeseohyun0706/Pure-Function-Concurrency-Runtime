@@ -53,7 +53,7 @@ namespace arcrill {
         // TODO : Create other work-stealing logics (Currently, searching all workers)
 
         const size_t n = _workers.size();
-        const size_t start = thief.workerId()._value; // Start with current index
+        const size_t start = thief.workerId()._value - 1; // Start with current index
 
         auto try_steal_from = [&](size_t idx) -> size_t {
             auto& victim = *_workers[idx];
